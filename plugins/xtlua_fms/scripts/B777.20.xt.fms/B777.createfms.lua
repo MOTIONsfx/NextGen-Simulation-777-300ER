@@ -57,10 +57,16 @@ function keyDown(fmsModule, key) -- only page keys have delay, not entry ones
   if getSimConfig("FMC", "unlocked") == 1 then
     print(fmsModule.. " do " .. key)
 
-    if key=="fix" then -- MENU
+    if key=="menu" then -- MENU
       fmsModules[fmsModule].targetPage = "INDEX"
       fmsModules[fmsModule].targetpgNo = 1
       switchCustomMode()
+      return
+    elseif key=="fix" then -- FIX
+      fmsModules[fmsModule].targetPage = "FIX"
+      fmsModules[fmsModule].targetpgNo = 1
+      switchCustomMode()
+      return
     end
 
     local i = fmsModule == "fmsL" and 0 or fmsModule == "fmsR" and 1 or 2
@@ -95,17 +101,15 @@ function keyDown(fmsModule, key) -- only page keys have delay, not entry ones
         fmsModules[fmsModule].targetpgNo = 1
         switchCustomMode()]]
       elseif key=="dir_intc" then -- FIX
-        fmsModules[fmsModule]:notify("advs", advsMsgs[18]) -- KEY/FUNCTION INOP
-        return
-        --[[fmsModules[fmsModule].targetPage = "FIX"
+        fmsModules[fmsModule].targetPage = "FIX"
         fmsModules[fmsModule].targetpgNo = 1
-        switchCustomMode()]]
+        switchCustomMode()
+        return
       elseif key=="legs" then -- LEGS
-        fmsModules[fmsModule]:notify("advs", advsMsgs[18]) -- KEY/FUNCTION INOP
-        return
-        --[[fmsModules[fmsModule].targetPage = "LEGS"
+        fmsModules[fmsModule].targetPage = "LEGS"
         fmsModules[fmsModule].targetpgNo = 1
-        switchCustomMode()]]
+        switchCustomMode()
+        return
       elseif key=="dep_arr" then -- HOLD
         fmsModules[fmsModule]:notify("advs", advsMsgs[18]) -- KEY/FUNCTION INOP
         return
@@ -124,11 +128,10 @@ function keyDown(fmsModule, key) -- only page keys have delay, not entry ones
         switchCustomMode()
         return
       elseif key=="prog" then -- PROG
-        fmsModules[fmsModule]:notify("advs", advsMsgs[18]) -- KEY/FUNCTION INOP
-        return
-        --[[fmsModules[fmsModule].targetPage = "PROGRESS"
+        fmsModules[fmsModule].targetPage = "PROGRESS"
         fmsModules[fmsModule].targetpgNo = 1
-        switchCustomMode()]]
+        switchCustomMode()
+        return
       end
     end
   end
@@ -159,9 +162,7 @@ function keyDown(fmsModule, key) -- only page keys have delay, not entry ones
   end
 
   if hasChild(fmsFunctionsDefs[page],key) then
-    print(fmsModule.. " found " .. fmsFunctionsDefs[page][key][1] .. " for " .. key)
     fmsFunctions[ fmsFunctionsDefs[page][key][1]](fmsModules[fmsModule],fmsFunctionsDefs[page][key][2])
-    print(fmsModule.. " did " .. key .. " for " .. page)
     return
   elseif #key == 1 then
     if next(alertStack) and B777DR_cdu_act[fmsModule == "fmsL" and 0 or fmsModule == "fmsR" and 1 or 2] == 1 then
@@ -539,6 +540,29 @@ function setDREFs(fmsO,cduid,fmsid,keyid,fmskeyid) -- fmsObject | xp cdu | id fo
   B777CMD_fms1_key_del                = deferred_command("Strato/B777/".. fmskeyid .. "/key/del", "FMS1 KEY DEL", fmsKeyFunc[fmsO.id]["funcs"]["key_del_CMDhandler"])
   B777CMD_fms1_key_slash              = deferred_command("Strato/B777/".. fmskeyid .. "/key/slash", "FMS1 Key '/'", fmsKeyFunc[fmsO.id]["funcs"]["key_slash_CMDhandler"])
   B777CMD_fms1_key_clear              = deferred_command("Strato/B777/".. fmskeyid .. "/key/clear", "FMS1 KEY CLR", fmsKeyFunc[fmsO.id]["funcs"]["key_clear_CMDhandler"])
+
+  -- The 3D CDU keys are bound in cockpit.obj using the real 777 key names, while the
+  -- pages above still use the original Sparky744 key names. Bind both sets so every
+  -- key on the CDU works regardless of which name the object file uses.
+  local cduKeyAliases = {
+    {command = "func_key/initref",  key = "index"},
+    {command = "func_key/rte",      key = "fpln"},
+    {command = "func_key/menu",     key = "menu"},
+    {command = "func_key/deparr",   key = "dep_arr"},
+    {command = "func_key/altn",     key = "altn"},
+    {command = "func_key/vnav",     key = "vnav"},
+    {command = "func_key/fmccomm",  key = "fmccomm"},
+    {command = "func_key/nextpage", key = "next"},
+    {command = "func_key/prevpage", key = "prev"},
+    {command = "key/delete",        key = "del"},
+  }
+  for _, alias in ipairs(cduKeyAliases) do
+    local keyName = alias.key
+    local handler = function(phase, duration)
+      if phase == 0 then delayKeyDown(fmsKeyFunc[fmsO.id]["funcs"]["parent"], keyName) end
+    end
+    deferred_command("Strato/B777/".. fmskeyid .. "/".. alias.command, "FMS CDU ".. alias.command, handler)
+  end
 end
 
 B777DR_backend_showSelWpt = {find_dataref("Strato/777/FMC/FMC_L/SEL_WPT/is_active"), find_dataref("Strato/777/FMC/FMC_R/SEL_WPT/is_active")}

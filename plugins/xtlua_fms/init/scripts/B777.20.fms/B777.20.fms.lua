@@ -194,6 +194,18 @@ function createFMSCommands(fmsO,cduid,fmsid,keyid,fmskeyid)
 	B777CMD_fms1_func_key_prev_pg       = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/func_key/prev_pg", fmsO.." Function Key PREV PAGE")
 	B777CMD_fms1_func_key_next_pg       = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/func_key/next_pg", fmsO.." Function Key NEXT PAGE")
 
+	-- Real 777 CDU key names, as bound in cockpit.obj
+	B777CMD_fms1_func_key_initref       = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/func_key/initref", fmsO.." Function Key INIT REF")
+	B777CMD_fms1_func_key_rte           = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/func_key/rte", fmsO.." Function Key RTE")
+	B777CMD_fms1_func_key_menu          = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/func_key/menu", fmsO.." Function Key MENU")
+	B777CMD_fms1_func_key_deparr        = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/func_key/deparr", fmsO.." Function Key DEP ARR")
+	B777CMD_fms1_func_key_altn          = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/func_key/altn", fmsO.." Function Key ALTN")
+	B777CMD_fms1_func_key_vnav          = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/func_key/vnav", fmsO.." Function Key VNAV")
+	B777CMD_fms1_func_key_fmccomm       = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/func_key/fmccomm", fmsO.." Function Key FMC COMM")
+	B777CMD_fms1_func_key_nextpage      = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/func_key/nextpage", fmsO.." Function Key NEXT PAGE")
+	B777CMD_fms1_func_key_prevpage      = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/func_key/prevpage", fmsO.." Function Key PREV PAGE")
+	B777CMD_fms1_key_delete             = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/key/delete", fmsO.." KEY DELETE")
+
 	-- ALPHA-NUMERIC KEYS -------------------------------------------------------------------
 	B777CMD_fms1_alphanum_key_0         = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/alphanum_key/0", fmsO.." Alpha/Numeric Key 0")
 	B777CMD_fms1_alphanum_key_1         = XLuaCreateCommand("Strato/B777/".. fmskeyid .. "/alphanum_key/1", fmsO.." Alpha/Numeric Key 1")

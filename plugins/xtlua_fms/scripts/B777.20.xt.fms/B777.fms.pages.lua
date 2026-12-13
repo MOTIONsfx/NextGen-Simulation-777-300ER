@@ -54,6 +54,9 @@ dofile("activepages/B777.fms.pages.rte1.lua")
 dofile("activepages/B777.fms.pages.deparrindex.lua")
 dofile("activepages/B777.fms.pages.departures.lua")
 dofile("activepages/B777.fms.pages.arrivals.lua")
+dofile("activepages/B777.fms.pages.progress.lua")
+dofile("activepages/B777.fms.pages.fix.lua")
+dofile("activepages/B777.fms.pages.legs.lua")
 
 --[[
 dofile("activepages/B777.fms.pages.maintirsmonitor.lua")

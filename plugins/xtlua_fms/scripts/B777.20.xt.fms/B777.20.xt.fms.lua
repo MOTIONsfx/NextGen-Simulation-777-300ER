@@ -107,10 +107,10 @@ end
 function hasChild(parent,childKey)
 	if parent == nil then return false end
 	local keyFuncs = rawget(parent,'values')
-	if keyFuncs == nil then return false end
-	local keyFunc = rawget(keyFuncs,childKey)
-	if keyFunc == nil then return false end
-	return true
+	if keyFuncs ~= nil then -- legacy Sparky744 style table (wrapped values)
+		return rawget(keyFuncs,childKey) ~= nil
+	end
+	return rawget(parent,childKey) ~= nil -- plain table, as used by the 777 pages
 end
 
 function split(s, delimiter)
