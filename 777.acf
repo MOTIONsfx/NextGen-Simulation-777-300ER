@@ -9536,7 +9536,7 @@ P _engn/1/_type JET_2SPOOL
 P _engn/count 16
 P _gear/0/_axiE 0.000000000
 P _gear/0/_axiR 0.000000000
-P _gear/0/_cyc_time 15.000000000
+P _gear/0/_cyc_time 12.000000000
 P _gear/0/_damp 1.5807141E4
 P _gear/0/_eagle_claw_deg 0.000000000
 P _gear/0/_gear_brakes 0
@@ -9568,7 +9568,7 @@ P _gear/0/_tire_radius 1.500000000
 P _gear/0/_tire_swidth 0.519999981
 P _gear/1/_axiE 0.000000000
 P _gear/1/_axiR -15.000000000
-P _gear/1/_cyc_time 20.000000000
+P _gear/1/_cyc_time 14.000000000
 P _gear/1/_damp 3.479781E4
 P _gear/1/_eagle_claw_deg 19.000000000
 P _gear/1/_gear_brakes 1
@@ -9576,7 +9576,7 @@ P _gear/1/_gear_can_retract 1
 P _gear/1/_gear_castors 0
 P _gear/1/_gear_renders_geo 0
 P _gear/1/_gear_type 6
-P _gear/1/_gear_x 16.500000000
+P _gear/1/_gear_x 18.011810303
 P _gear/1/_gear_y -4.599999905
 P _gear/1/_gear_z 106.300003052
 P _gear/1/_latE 0.000000000
@@ -9600,7 +9600,7 @@ P _gear/1/_tire_radius 2.099999905
 P _gear/1/_tire_swidth 0.800000012
 P _gear/2/_axiE 0.000000000
 P _gear/2/_axiR 15.000000000
-P _gear/2/_cyc_time 20.000000000
+P _gear/2/_cyc_time 14.000000000
 P _gear/2/_damp 3.479781E4
 P _gear/2/_eagle_claw_deg 19.000000000
 P _gear/2/_gear_brakes 1
@@ -9608,7 +9608,7 @@ P _gear/2/_gear_can_retract 1
 P _gear/2/_gear_castors 0
 P _gear/2/_gear_renders_geo 0
 P _gear/2/_gear_type 6
-P _gear/2/_gear_x -16.500000000
+P _gear/2/_gear_x -18.011810303
 P _gear/2/_gear_y -4.599999905
 P _gear/2/_gear_z 106.300003052
 P _gear/2/_latE 0.000000000
@@ -28664,7 +28664,7 @@ P _wing/6/_sbrk2/8 0
 P _wing/6/_sbrk2/9 0
 P _wing/6/_sbrk2/count 10
 P _wing/6/_sbrk2_hyd0123 0
-P _wing/6/_semilen_SEG 4.330708981
+P _wing/6/_semilen_SEG 6.135170460
 P _wing/6/_slat1/0 0
 P _wing/6/_slat1/1 0
 P _wing/6/_slat1/2 0
@@ -28711,7 +28711,7 @@ P _wing/6/_spoi2/8 0
 P _wing/6/_spoi2/9 0
 P _wing/6/_spoi2/count 10
 P _wing/6/_spoi2_hyd0123 0
-P _wing/6/_sweep_design 55.000000000
+P _wing/6/_sweep_design 66.000000000
 P _wing/6/_sweep_full_aft 0.000000000
 P _wing/6/_sweep_rotation_span_os 0.000000000
 P _wing/6/_top_s1 0.000000000
@@ -30467,7 +30467,7 @@ P _wing/7/_sbrk2/8 0
 P _wing/7/_sbrk2/9 0
 P _wing/7/_sbrk2/count 10
 P _wing/7/_sbrk2_hyd0123 0
-P _wing/7/_semilen_SEG 4.330708981
+P _wing/7/_semilen_SEG 6.135170460
 P _wing/7/_slat1/0 0
 P _wing/7/_slat1/1 0
 P _wing/7/_slat1/2 0
@@ -30514,7 +30514,7 @@ P _wing/7/_spoi2/8 0
 P _wing/7/_spoi2/9 0
 P _wing/7/_spoi2/count 10
 P _wing/7/_spoi2_hyd0123 0
-P _wing/7/_sweep_design 55.000000000
+P _wing/7/_sweep_design 66.000000000
 P _wing/7/_sweep_full_aft 0.000000000
 P _wing/7/_sweep_rotation_span_os 0.000000000
 P _wing/7/_top_s1 0.000000000
@@ -32270,7 +32270,7 @@ P _wing/8/_sbrk2/8 0
 P _wing/8/_sbrk2/9 0
 P _wing/8/_sbrk2/count 10
 P _wing/8/_sbrk2_hyd0123 0
-P _wing/8/_semilen_SEG 44.299999237
+P _wing/8/_semilen_SEG 43.569553375
 P _wing/8/_slat1/0 0
 P _wing/8/_slat1/1 0
 P _wing/8/_slat1/2 0
@@ -34073,7 +34073,7 @@ P _wing/9/_sbrk2/8 0
 P _wing/9/_sbrk2/9 0
 P _wing/9/_sbrk2/count 10
 P _wing/9/_sbrk2_hyd0123 0
-P _wing/9/_semilen_SEG 44.299999237
+P _wing/9/_semilen_SEG 43.569553375
 P _wing/9/_slat1/0 0
 P _wing/9/_slat1/1 0
 P _wing/9/_slat1/2 0
@@ -34245,7 +34245,7 @@ P acf/_FBWtheD 0.000000000
 P acf/_FBWtheI 0.000000000
 P acf/_FBWtheP 0.000000000
 P acf/_FF_is_lbsph 0
-P acf/_Gneg 2.500000000
+P acf/_Gneg 1.000000000
 P acf/_Gpos 2.500000000
 P acf/_HUD_del_x 0.000000000
 P acf/_HUD_del_y 0.000000000
@@ -34280,13 +34280,13 @@ P acf/_TOGA_discos_servos 0
 P acf/_TRQ_is_pcnt 0
 P acf/_Va_kts 0.000000000
 P acf/_Vbg_kts 0.000000000
-P acf/_Vfe1_kts 265.000000000
+P acf/_Vfe1_kts 255.000000000
 P acf/_Vfem_kts 180.000000000
 P acf/_Vle_kts 270.000000000
 P acf/_Vmca_kts 0.000000000
-P acf/_Vne_kts 385.000000000
+P acf/_Vne_kts 350.000000000
 P acf/_Vno_kts 330.000000000
-P acf/_Vs_kts 203.000000000
+P acf/_Vs_kts 172.000000000
 P acf/_Vso_kts 138.000000000
 P acf/_Vx_kts 0.000000000
 P acf/_Vy_kts 170.000000000
@@ -34928,7 +34928,7 @@ P acf/_ann_wav_file/count 198
 P acf/_ap_crs_src 0
 P acf/_apt_req_plane 1
 P acf/_asi_is_kts 1
-P acf/_author Stratosphere Studios & Flysim's Restorations 
+P acf/_author Stratosphere Studios & NextGen Simulations
 P acf/_auto_engage_BC_deg 0.000000000
 P acf/_auto_omega_fire 0.000000000
 P acf/_auto_omega_idle 0.000000000
@@ -34945,7 +34945,7 @@ P acf/_autofeather_disarm_trq 0.144999996
 P acf/_autofeather_feather_trq 0.094999999
 P acf/_autofeather_min_throttle 0.500000000
 P acf/_autopilot_logic 0
-P acf/_average_mac_acf 25.904039383
+P acf/_average_mac_acf 25.903491974
 P acf/_bagg_1/0 8.000000000
 P acf/_bagg_1/1 -1.000000000
 P acf/_bagg_1/2 50.000000000
@@ -35189,7 +35189,7 @@ P acf/_bus_gen_is_on/5 1
 P acf/_bus_gen_is_on/6 1
 P acf/_bus_gen_is_on/7 1
 P acf/_bus_gen_is_on/count 8
-P acf/_buses_always_tied 0
+P acf/_buses_always_tied 1
 P acf/_bypass_ratio 9.000000000
 P acf/_callsign Stratosphere 777W
 P acf/_camera_fov_zoom 60.000000000
@@ -36422,16 +36422,16 @@ P acf/_fixed_name/3 pax aft
 P acf/_fixed_name/count 9
 P acf/_fixed_ref/0,0 0.000000000
 P acf/_fixed_ref/0,1 -4.921259880
-P acf/_fixed_ref/0,2 75.459320068
+P acf/_fixed_ref/0,2 60.367450714
 P acf/_fixed_ref/1,0 0.000000000
 P acf/_fixed_ref/1,1 -4.921259880
-P acf/_fixed_ref/1,2 164.041992188
+P acf/_fixed_ref/1,2 148.950134277
 P acf/_fixed_ref/2,0 0.000000000
 P acf/_fixed_ref/2,1 0.984251976
-P acf/_fixed_ref/2,2 78.740158081
+P acf/_fixed_ref/2,2 63.648292542
 P acf/_fixed_ref/3,0 0.000000000
 P acf/_fixed_ref/3,1 0.984251976
-P acf/_fixed_ref/3,2 170.603668213
+P acf/_fixed_ref/3,2 155.511810303
 P acf/_fixed_ref/4,0 0.000000000
 P acf/_fixed_ref/4,1 0.000000000
 P acf/_fixed_ref/4,2 0.000000000
@@ -36510,10 +36510,10 @@ P acf/_flap2_type 2
 P acf/_flap_EQ 1
 P acf/_flap_arm 0.000000000
 P acf/_flap_detents 6
-P acf/_flap_ext_time 32.000000000
+P acf/_flap_ext_time 28.000000000
 P acf/_flap_extend_protect 1
 P acf/_flap_pumps 1.000000000
-P acf/_flap_ret_time 32.000000000
+P acf/_flap_ret_time 28.000000000
 P acf/_flap_retract_protect 1
 P acf/_flap_speed_rat_at_0 1.000000000
 P acf/_flaps_are_infinite 0
@@ -36564,11 +36564,11 @@ P acf/_free_turb_drag_k 0.100000001
 P acf/_free_turbine_engine_rev 0
 P acf/_fuel_1/0 -55.000000000
 P acf/_fuel_1/1 0.000000000
-P acf/_fuel_1/2 105.000000000
+P acf/_fuel_1/2 105.000007629
 P acf/_fuel_1/count 3
 P acf/_fuel_2/0 55.000000000
 P acf/_fuel_2/1 0.000000000
-P acf/_fuel_2/2 105.000000000
+P acf/_fuel_2/2 105.000007629
 P acf/_fuel_2/count 3
 P acf/_fuel_intro_time_jet 1.000000000
 P acf/_fuel_intro_time_prop 5.000000000
@@ -36767,7 +36767,7 @@ P acf/_hyd_engn_pump_0123/8 0
 P acf/_hyd_engn_pump_0123/9 0
 P acf/_hyd_engn_pump_0123/count 16
 P acf/_hyd_flaps 7
-P acf/_hyd_flightcons 3
+P acf/_hyd_flightcons 5
 P acf/_hyd_gear 3
 P acf/_hyd_gear_fail_mode 0
 P acf/_hyd_gear_fail_speed 200.000000000
@@ -36862,7 +36862,7 @@ P acf/_lock_with_elev_EQ 0
 P acf/_m_displaced 0.000000000
 P acf/_m_displaced_Y 0.000000000
 P acf/_m_empty 3.7000006E5
-P acf/_m_fuel_max_tot 3.207726E5
+P acf/_m_fuel_max_tot 3.2092697E5
 P acf/_m_fuel_xfer_start 61.200000763
 P acf/_m_fuel_xfer_stop 1.000000000
 P acf/_m_jett 0.000000000
@@ -37313,7 +37313,7 @@ P acf/_stab_trim_up 4.000000000
 P acf/_stab_with_Vind 0.000000000
 P acf/_stab_with_flap 0.000000000
 P acf/_stall_warn_aoa 14.000000000
-P acf/_stall_warn_is_variable 0
+P acf/_stall_warn_is_variable 1
 P acf/_start_on_water 0
 P acf/_starter_Ng_jet_cut 50.000000000
 P acf/_starter_engages_fuel 0
@@ -37327,7 +37327,7 @@ P acf/_starter_torque_rat 0.059999999
 P acf/_steerdeg_castor 0.000000000
 P acf/_ster_hi_speed_use 40.000000000
 P acf/_stickshaker 1
-P acf/_studio Stratosphere Studios
+P acf/_studio Stratosphere Studios & NextGen Simulations
 P acf/_sweep_extend_protect 0
 P acf/_sweep_m1 0.000000000
 P acf/_sweep_m2 0.000000000
@@ -37550,10 +37550,10 @@ P acf/_wheel_s2 0.002000000
 P acf/_wheel_t1 0.001000000
 P acf/_wheel_t2 0.002000000
 P acf/_windshield_eff_factor 1.000000000
-P acf/_wing_damp_rat 0.800000012
+P acf/_wing_damp_rat 1.200000048
 P acf/_wing_frac_fuel 0.500000000
 P acf/_wing_frac_mass 0.300000012
-P acf/_wing_mid_dihed_per_g 1.750000000
+P acf/_wing_mid_dihed_per_g 2.500000000
 P acf/_wing_tilt_ptch 0.000000000
 P acf/_wing_tilt_roll 0.000000000
 P acf/_wiper_ang1/0 0.000000000
