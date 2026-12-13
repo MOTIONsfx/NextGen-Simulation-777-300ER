@@ -114,9 +114,9 @@ function B777_ignition()
         simCMD_igniter_on_1:start()
     else
         simCMD_starter_on_1:stop()
-        simCMD_starter_off_1:once()
         simCMD_igniter_on_1:stop()
         simCMD_starter_off_1:once()
+        simCMD_igniter_off_1:once()
     end
 
     if ignition_status[2] == 1 then
@@ -124,9 +124,9 @@ function B777_ignition()
         simCMD_igniter_on_2:start()
     else
         simCMD_starter_on_2:stop()
-        simCMD_starter_off_2:once()
         simCMD_igniter_on_2:stop()
         simCMD_starter_off_2:once()
+        simCMD_igniter_off_2:once()
     end
 
     if (simDR_N2_percent_indicators[0] > 55 and simDR_fuel_cutoff[0] > 0) and ign_1_flag == false then
@@ -342,12 +342,6 @@ end
 
 
 function after_physics()
-
-    simDR_N2[0] = 30
-    
-    for i = 0, 8 do 
-        --print("test value" .. i .. "     " .. B777DR_eng_flag_test[i])
-    end
 
     for i = 0, 2 do
         B777DR_ovhd_eec_button_pos[i] = utils.animate(B777DR_ovhd_eec_button_target[i], B777DR_ovhd_eec_button_pos[i], 15)
