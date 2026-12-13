@@ -264,6 +264,8 @@ function B777_ap_altHold_switch_CMDhandler(phase, duration)    -- A/P ALTITUDE H
    if phase == 0 then
       B777DR_mcp_button_target[5] = 1
       B777DR_ap_altHld_sw = 1
+      B777DR_ap_vsHld_sw = 0
+      B777DR_ap_flch_sw = 0
    elseif phase == 2 then
       B777DR_mcp_button_target[5] = 0
    end
@@ -273,31 +275,29 @@ function B777_ap_vs_switch_CMDhandler(phase, duration)         -- A/P VERTICAL S
    if phase == 0 then
       B777DR_mcp_button_target[6] = 1
       B777DR_ap_vsHld_sw = 1
+      B777DR_ap_altHld_sw = 0
+      B777DR_ap_flch_sw = 0
    elseif phase == 2 then
       B777DR_mcp_button_target[6] = 0
    end
 end
 
 function B777_ap_hdgHold_switch_CMDhandler(phase, duration)    -- A/P HEADING HOLD BUTTON
-    if phase == 0 then
+   if phase == 0 then
       B777DR_mcp_button_target[7] = 1
-      print("hldA "..B777DR_ap_hdgHld_sw)
-      --B777DR_ap_hdgHld_sw = B777DR_ap_hdgHld_sw -- what
-      print("hldB "..B777DR_ap_hdgHld_sw)
+      B777DR_ap_hdgHld_sw = 1
+      B777DR_ap_hdgSel_sw = 0
    elseif phase == 2 then
       B777DR_mcp_button_target[7] = 0
-      B777DR_ap_hdgHld_sw = 1
    end
 end
 
 function B777_ap_hdgSel_switch_CMDhandler(phase, duration)     -- A/P HEADING SELECT BUTTON
-    if phase == 0 then
+   if phase == 0 then
       B777DR_mcp_button_target[8] = 1
-      print("selA "..B777DR_ap_hdgSel_sw)
-      --B777DR_ap_hdgSel_sw = B777DR_ap_hdgSel_sw -- what
-      print("selB "..B777DR_ap_hdgSel_sw)
-   elseif phase == 2 then
       B777DR_ap_hdgSel_sw = 1
+      B777DR_ap_hdgHld_sw = 0
+   elseif phase == 2 then
       B777DR_mcp_button_target[8] = 0
    end
 end
@@ -324,6 +324,8 @@ function B777_ap_flch_switch_CMDhandler(phase, duration)       -- A/P FLCH (LEVE
    if phase == 0 then
       B777DR_mcp_button_target[11] = 1
       B777DR_ap_flch_sw = 1
+      B777DR_ap_altHld_sw = 0
+      B777DR_ap_vsHld_sw = 0
    elseif phase == 2 then
       B777DR_mcp_button_target[11] = 0
    end
