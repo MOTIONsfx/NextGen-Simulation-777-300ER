@@ -3,9 +3,31 @@
 [![Discord](https://img.shields.io/badge/Discord-community%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/9SUeY7FBx)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
-A copy of the Stratosphere Studios 777-300ER with **45 high-confidence bug fixes** (42 Lua fixes and 3 flight-model data fixes) and one added **weather radar control page**.
+A continued community update of the Stratosphere Studios 777-300ER with **49 high-confidence bug fixes**, the corrected wing and tail flight model, a **weather radar control page**, and new **CDU PROGRESS, FIX and read-only LEGS pages**.
 
-After the fixes, all 114 Lua files still parse cleanly. The aircraft's original `README.md` is untouched.
+After the fixes, all Lua files still parse cleanly. The aircraft's original `README.md` is preserved as `AIRCRAFT_README.md`.
+
+## Latest release: v1.0.5
+
+**Defect fixes**
+
+- **Engine start** - the EEC forced the left engine to 30 % N2 every physics frame, so the starter could not spool it up and the start sequence never completed. The override is removed and the ignition selector now releases correctly after both engines reach idle.
+- **Battery discharge** - only the right generator and the APU generator were tied to the main buses, leaving one battery without a source. The buses are now tied, matching the 777 automatic bus-tie behaviour.
+- **MCP mode buttons** - HDG HOLD and HDG SEL now toggle on press with mutual exclusion, and ALT HOLD, V/S and FLCH clear each other, so the lamps and modes behave like the real MCP.
+
+**CDU additions**
+
+- **PROGRESS** - 1/2: TO / NEXT / DEST, selected speed, great-circle DTG and zulu ETA to destination, fuel remaining. 2/2: head or tailwind, wind, TAS, SAT and fuel used.
+- **FIX** - enter an airport or navaid ident on L1 to see its magnetic bearing, distance and position from the present position.
+- **LEGS** - read-only route summary: origin, destination, or `ROUTE NOT ENTERED`.
+- All line-select keys now route correctly. `hasChild()` only understood the legacy Sparky744 page format, so every LSK on every page silently fell through to the scratchpad. RTE 1, PERF INIT and the other existing pages now accept entries too, and the 3D CDU function keys (INIT REF, RTE, MENU, DEP ARR, NEXT/PREV PAGE, DELETE) are bound.
+
+**Flight model**
+
+- v1.0.5 ACF refresh: outer wing segments use the tip airfoil, engine nacelles are at the corrected station, main-gear damping and eagle-claw angles are retuned, custom gear damping is enabled, and inertia, Vne (330 kt), maximum weight and control-deflection schedules were updated.
+- The v1.0.2 wing, horizontal-tail and vertical-tail airfoils and corrected wing segment geometry are included.
+
+**Heading note:** the displayed heading comes directly from X-Plane's magnetic heading dataref. An offset of about 8 degrees matches local magnetic variation and is not an aircraft error. The FIX page is a quick cross-check: a navaid's magnetic radial should agree with the ND.
 
 ## Community
 
@@ -17,9 +39,10 @@ Issues and pull requests here on GitHub are just as welcome — use whichever yo
 
 This is a fan-made fix pack, not the original aircraft. **All credit for the aircraft,
 modelling, textures, systems and original code belongs to Stratosphere Studios and their
-contributors.**
+contributors.** The continued update is maintained as **NextGen Simulations**.
 
 - **Stratosphere Studios 777-300ER:** https://github.com/Stratosphere-Studios/777-300ER
+- **This update:** https://github.com/MOTIONsfx/NextGen-Simulation-777-300ER
 - Licensed under CC BY-NC-SA 4.0 (see below).
 
 If you enjoy the aircraft, please support and star the original project.
@@ -165,6 +188,40 @@ The test named `flt_dir_off` compared both flight directors to 1 (on), so the au
 **45. Flap movement rate**
 The flap animation picked a travel time from the current detent instead of the segment being travelled, then applied frame scaling twice. Some segments crawled and full travel took almost a minute. Each segment now uses its own degrees-per-second rate; secondary and alternate modes stay at one-third speed, and full travel takes about 20 seconds.
 
+**46. Left engine would not start**
+The EEC wrote 30 % to `sim/flightmodel/engine/ENGN_N2_[0]` on every physics frame. The left engine was pinned at 30 % N2, could not spool on the starter, and never reached the ignition release point. The override is removed.
+
+**47. Ignition selector stayed latched**
+The shutdown branch called `sim/starters/shut_down_1` twice and never issued `igniter_contin_off`, so the ignition selector remained engaged after start. It now stops the starter and releases the igniters for both engines.
+
+**48. Battery discharge with the aircraft powered**
+The ACF mapped only the right generator and the APU generator onto the main buses, leaving battery 1 on a bus with no source. The buses are now always tied (`acf/_buses_always_tied 1`), matching the 777 automatic bus-tie behaviour.
+
+**49. Dead line-select keys and unwired CDU function keys**
+`hasChild()` only looked inside the legacy Sparky744 `values` wrapper, which the 777 page tables do not use, so every line-select key returned false and the entry fell through to the scratchpad. It now accepts both table styles. The CDU command names used by the 3D object (`func_key/initref`, `rte`, `menu`, `deparr`, `nextpage`, `prevpage`, `key/delete`) also had no handler and are now bound.
+
+## Added: CDU PROGRESS, FIX and LEGS pages
+
+These are CDU-only pages driven by the data the aircraft actually publishes. No route legs exist in the FMC backend, so nothing is drawn on the ND and LNAV/roll modes are unchanged.
+
+**PROGRESS**
+
+- `1/2` - `TO`, `NEXT`, `DEST`, `SEL SPD`, great-circle `DTG` and zulu `ETA` to destination, `FUEL REMAINING`.
+- `2/2` - head or tailwind component, wind, TAS, SAT and fuel used.
+- Reachable with the CDU **PROG** function key; footer links to `INDEX` and `RTE 1`.
+
+**FIX**
+
+- Type an airport or navaid ident on `L1`; the aircraft prefers an airport when the ident is shared.
+- Shows magnetic bearing, distance and the fix position in degrees/minutes from the present position.
+- Pressing `L1` with an empty scratchpad recalls the stored fix. `ERASE>` on `R6` clears it.
+- Invalid idents show `INVALID ENTRY`; valid idents missing from the navigation data show `NOT IN DATABASE`.
+
+**LEGS**
+
+- Read-only summary of the entered origin and destination, with a placeholder leg between them.
+- Shows `ROUTE NOT ENTERED` until RTE 1 has both ends.
+
 ## Added: weather radar control page
 
 The 777 ND is X-Plane's own EFIS map instrument (`EFIS_map_s_HM ND` in `777.acf`), so X-Plane 12.3+ draws weather radar returns on it directly. The aircraft already had radar installed in PlaneMaker and a working WXR button, but nothing ever selected a radar mode, so on a cold & dark start the ND stayed blank.
@@ -186,9 +243,9 @@ Left and right CDUs control the captain and first officer radars separately. Sel
 
 **Requires:** X-Plane 12.3 or newer. On older versions the page appears but the controls do nothing.
 
-## Flight-model notes
+## Flight-model and systems notes
 
-The airfoil, empty-weight and EGT corrections are clear data errors. Other flight-model values
+The airfoil, empty-weight and EGT corrections are clear data errors. The v1.0.2 wing segment geometry and airfoils are included in this build. v1.0.5 also applies the supplied ACF refresh: outer wing segments use the tip airfoil, engine nacelles moved to the corrected station, main-gear damping and eagle-claw angles were retuned, custom gear damping is enabled, and inertia, Vne (330 kt), maximum weight and control-deflection schedules were updated. Other flight-model values
 (control-surface travel and the FBW thrust normalisation) were left as authored because they
 are tuning values with no single correct figure. The fuel system was verified: three tanks
 (left/centre/right) with a total capacity of 320,773 lb, matching the real 777-300ER maximum
@@ -199,6 +256,10 @@ In-sim checks still needed:
 1. The aircraft trims, rotates and cruises sensibly with the new wing and tail airfoils (watch stall speed and cruise AoA).
 2. Weight & Balance reports about 370,000 lb empty and 320,770 lb of fuel at full load.
 3. The EGT amber/red arcs start near 954/977 °C rather than 1750/1790.
+4. A cold & dark engine start completes on both engines and the ignition selector releases at idle.
+5. The battery does not discharge with the aircraft powered and the generators online.
+6. The MCP heading and vertical mode buttons latch, extinguish and hand over correctly.
+7. The CDU PROGRESS, FIX, LEGS and existing RTE 1 / PERF INIT line-select keys accept entries.
 
 ## Known gaps left alone
 
@@ -207,5 +268,6 @@ These are dormant code paths or features that were never implemented, so nothing
 - `calc_stab_trim` (CG-MAC entry) - no implementation exists; calls are now guarded.
 - `packL` / `packR` / `trimL` / `trimR` and `wai` / `eai_l` / `eai_r` - dead handlers that are never called.
 - `acarsSystem` and `posreport.lua` - dormant; their `dofile`s are commented out.
-- The FMC route/LEGS, VNAV, LNAV, PROGRESS, FIX, HOLD and ATC pages - upstream features that were never implemented. Those keys deliberately show KEY/FUNCTION INOP; this is not a one-line defect.
+- The FMC route/LEGS route editing, VNAV, LNAV, HOLD and ATC pages - upstream features that were never implemented. Those keys still show KEY/FUNCTION INOP; this is not a one-line defect.
+- The FMC backend publishes no route-leg, progress or wind data, so the new LEGS page is read-only and no route is drawn on the ND.
 - The center-CDU `idNum` ternary is unchanged: the backing arrays only contain L/R entries, so returning a third index would crash.

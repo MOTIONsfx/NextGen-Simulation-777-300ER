@@ -9,8 +9,28 @@ A record of the fixes and improvements made to this copy of the **Stratosphere S
 > Stratosphere Studios and their contributors. This repository only contains independent
 > bug fixes and one small added feature.
 
-Summary: **45 bug fixes and 1 new feature** (weather radar control page). Lua source and
-aircraft flight-model data - no textures or models were modified.
+Summary: **49 bug fixes and 2 new feature sets** (weather radar control page, CDU PROGRESS/FIX/LEGS pages). Lua source and aircraft flight-model data - no textures or models were modified.
+
+---
+
+## Version 1.0.5
+
+1. Fixed the left engine never starting. The EEC forced `sim/flightmodel/engine/ENGN_N2_[0]` to 30 % every physics frame; the override is removed.
+2. Released the ignition selector after start. The shutdown branch called `shut_down_1` twice and never issued `igniter_contin_off`; it now stops the starter and releases the igniters on both engines.
+3. Fixed the battery discharging with the aircraft powered. Only the right and APU generators were tied to the main buses, leaving battery 1 without a source. `acf/_buses_always_tied` is now `1`, matching the 777 automatic bus tie.
+4. Fixed the MCP HDG HOLD / HDG SEL buttons (toggle on press, mutual exclusion) and made ALT HOLD, V/S and FLCH clear each other.
+5. Fixed every CDU line-select key. `hasChild()` only understood the legacy Sparky744 `values` wrapper, so all LSK presses fell through to the scratchpad.
+6. Bound the 3D CDU function keys that had no handler (`func_key/initref`, `rte`, `menu`, `deparr`, `nextpage`, `prevpage`, `key/delete`).
+
+### Added in v1.0.5
+
+- **PROGRESS** `1/2` and `2/2`: route ends, selected speed, great-circle DTG, zulu ETA, fuel remaining and used, wind and temperature.
+- **FIX**: airport/navaid ident entry, magnetic bearing, distance and position from the present position.
+- **LEGS**: read-only origin/destination summary, or `ROUTE NOT ENTERED`. No ND route drawing.
+
+### Flight model in v1.0.5
+
+The supplied ACF refresh is included: outer wing segments use the tip airfoil, engine nacelles are at the corrected station, main-gear damping and eagle-claw angles are retuned, custom gear damping is enabled, and inertia, Vne (330 kt), maximum weight and control-deflection schedules are updated. The v1.0.2 wing and tail airfoil correction is carried over.
 
 ---
 

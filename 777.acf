@@ -1681,7 +1681,7 @@ P _blad/0/_part_specs_invis 0
 P _blad/0/_part_specs_rmod 1
 P _blad/0/_part_tex 0
 P _blad/0/_part_the 0.300000012
-P _blad/0/_part_x -30.019998550
+P _blad/0/_part_x -31.528869629
 P _blad/0/_part_y -7.700000286
 P _blad/0/_part_z 90.599998474
 P _blad/0/_plan_ellipse_frac 0.000000000
@@ -3484,7 +3484,7 @@ P _blad/1/_part_specs_invis 0
 P _blad/1/_part_specs_rmod 1
 P _blad/1/_part_tex 0
 P _blad/1/_part_the 0.300000012
-P _blad/1/_part_x 30.019998550
+P _blad/1/_part_x 31.528869629
 P _blad/1/_part_y -7.700000286
 P _blad/1/_part_z 90.599998474
 P _blad/1/_plan_ellipse_frac 0.000000000
@@ -8014,7 +8014,7 @@ P _body/21/_part_specs_invis 1
 P _body/21/_part_specs_rmod 1
 P _body/21/_part_tex 0
 P _body/21/_part_the 0.000000000
-P _body/21/_part_x -30.019998550
+P _body/21/_part_x -31.528869629
 P _body/21/_part_y -7.700000286
 P _body/21/_part_z 90.599998474
 P _body/21/_r_dim 18
@@ -9485,7 +9485,7 @@ P _body/22/_part_specs_invis 1
 P _body/22/_part_specs_rmod 1
 P _body/22/_part_tex 0
 P _body/22/_part_the 0.000000000
-P _body/22/_part_x 30.019998550
+P _body/22/_part_x 31.528869629
 P _body/22/_part_y -7.700000286
 P _body/22/_part_z 90.599998474
 P _body/22/_r_dim 18
@@ -9508,7 +9508,7 @@ P _engn/0/_exhaust_os_xyz/2 0.000000000
 P _engn/0/_exhaust_os_xyz/count 3
 P _engn/0/_part_psi 0.000000000
 P _engn/0/_part_the 0.300000012
-P _engn/0/_part_x -30.019998550
+P _engn/0/_part_x -31.528869629
 P _engn/0/_part_y -7.700000286
 P _engn/0/_part_z 90.599998474
 P _engn/0/_power_max_limit 0.000000000
@@ -9527,7 +9527,7 @@ P _engn/1/_exhaust_os_xyz/2 0.000000000
 P _engn/1/_exhaust_os_xyz/count 3
 P _engn/1/_part_psi 0.000000000
 P _engn/1/_part_the 0.300000012
-P _engn/1/_part_x 30.019998550
+P _engn/1/_part_x 31.528869629
 P _engn/1/_part_y -7.700000286
 P _engn/1/_part_z 90.599998474
 P _engn/1/_power_max_limit 0.000000000
@@ -9556,7 +9556,7 @@ P _gear/0/_steerdeg_hispeed 7.000000000
 P _gear/0/_steerdeg_lospeed 70.000000000
 P _gear/0/_strut_comp 0.000000000
 P _gear/0/_strut_max_wgt_def 0.500000000
-P _gear/0/_strut_max_wgt_frc 7.90357E4
+P _gear/0/_strut_max_wgt_frc 7.903666E4
 P _gear/0/_strut_preload_def 0.300000012
 P _gear/0/_strut_preload_frc 3.962026E4
 P _gear/0/_strut_s1 0.000000000
@@ -9569,8 +9569,8 @@ P _gear/0/_tire_swidth 0.519999981
 P _gear/1/_axiE 0.000000000
 P _gear/1/_axiR -15.000000000
 P _gear/1/_cyc_time 14.000000000
-P _gear/1/_damp 3.479781E4
-P _gear/1/_eagle_claw_deg 19.000000000
+P _gear/1/_damp 6.26E4
+P _gear/1/_eagle_claw_deg 12.000000000
 P _gear/1/_gear_brakes 1
 P _gear/1/_gear_can_retract 1
 P _gear/1/_gear_castors 0
@@ -9588,7 +9588,7 @@ P _gear/1/_steerdeg_hispeed 6.500000000
 P _gear/1/_steerdeg_lospeed 6.500000000
 P _gear/1/_strut_comp 0.000000000
 P _gear/1/_strut_max_wgt_def 1.000000000
-P _gear/1/_strut_max_wgt_frc 3.479781E5
+P _gear/1/_strut_max_wgt_frc 3.4798228E5
 P _gear/1/_strut_preload_def 0.500000000
 P _gear/1/_strut_preload_frc 1.7443988E5
 P _gear/1/_strut_s1 0.000000000
@@ -9601,8 +9601,8 @@ P _gear/1/_tire_swidth 0.800000012
 P _gear/2/_axiE 0.000000000
 P _gear/2/_axiR 15.000000000
 P _gear/2/_cyc_time 14.000000000
-P _gear/2/_damp 3.479781E4
-P _gear/2/_eagle_claw_deg 19.000000000
+P _gear/2/_damp 6.26E4
+P _gear/2/_eagle_claw_deg 12.000000000
 P _gear/2/_gear_brakes 1
 P _gear/2/_gear_can_retract 1
 P _gear/2/_gear_castors 0
@@ -9620,7 +9620,7 @@ P _gear/2/_steerdeg_hispeed 6.500000000
 P _gear/2/_steerdeg_lospeed 6.500000000
 P _gear/2/_strut_comp 0.000000000
 P _gear/2/_strut_max_wgt_def 1.000000000
-P _gear/2/_strut_max_wgt_frc 3.479781E5
+P _gear/2/_strut_max_wgt_frc 3.4798228E5
 P _gear/2/_strut_preload_def 0.500000000
 P _gear/2/_strut_preload_frc 1.7443988E5
 P _gear/2/_strut_s1 0.000000000
@@ -23329,7 +23329,7 @@ P _wing/4/_Croot 13.390000343
 P _wing/4/_Ctip 6.990000248
 P _wing/4/_afl_file_1 mid1.afl
 P _wing/4/_afl_file_2 mid1.afl
-P _wing/4/_afl_file_3 mid1.afl
+P _wing/4/_afl_file_3 tip.afl
 P _wing/4/_ailn1/0 0
 P _wing/4/_ailn1/1 0
 P _wing/4/_ailn1/2 0
@@ -25132,7 +25132,7 @@ P _wing/5/_Croot 13.390000343
 P _wing/5/_Ctip 6.990000248
 P _wing/5/_afl_file_1 mid1.afl
 P _wing/5/_afl_file_2 mid1.afl
-P _wing/5/_afl_file_3 mid1.afl
+P _wing/5/_afl_file_3 tip.afl
 P _wing/5/_ailn1/0 0
 P _wing/5/_ailn1/1 0
 P _wing/5/_ailn1/2 0
@@ -34251,9 +34251,9 @@ P acf/_HUD_del_x 0.000000000
 P acf/_HUD_del_y 0.000000000
 P acf/_ICAO B77W
 P acf/_ITT_is_C 0
-P acf/_Jxx_unitmass 0.000000000
-P acf/_Jyy_unitmass 0.000000000
-P acf/_Jzz_unitmass 0.000000000
+P acf/_Jxx_unitmass 49.868766785
+P acf/_Jyy_unitmass 61.023624420
+P acf/_Jzz_unitmass 38.385826111
 P acf/_Mmo 0.889999986
 P acf/_RAT_KEAS 0.000000000
 P acf/_RSC_idlespeed_ENGN 0.000000000
@@ -34284,7 +34284,7 @@ P acf/_Vfe1_kts 255.000000000
 P acf/_Vfem_kts 180.000000000
 P acf/_Vle_kts 270.000000000
 P acf/_Vmca_kts 0.000000000
-P acf/_Vne_kts 350.000000000
+P acf/_Vne_kts 330.000000000
 P acf/_Vno_kts 330.000000000
 P acf/_Vs_kts 172.000000000
 P acf/_Vso_kts 138.000000000
@@ -36862,11 +36862,11 @@ P acf/_lock_with_elev_EQ 0
 P acf/_m_displaced 0.000000000
 P acf/_m_displaced_Y 0.000000000
 P acf/_m_empty 3.7000006E5
-P acf/_m_fuel_max_tot 3.2092697E5
+P acf/_m_fuel_max_tot 3.2092703E5
 P acf/_m_fuel_xfer_start 61.200000763
 P acf/_m_fuel_xfer_stop 1.000000000
 P acf/_m_jett 0.000000000
-P acf/_m_max 7.749919E5
+P acf/_m_max 7.750012E5
 P acf/_m_shift 0.000000000
 P acf/_m_shift_dx 0.000000000
 P acf/_m_shift_dz 0.000000000
@@ -37009,7 +37009,7 @@ P acf/_ptch_acft_dn_trim_rat 0.000000000
 P acf/_ptch_acft_trim_mode 0
 P acf/_ptch_acft_up_trim_rat 0.000000000
 P acf/_ptch_but_adjusts_alt_hold 0
-P acf/_ptch_max_full_def_KIAS 122.975608826
+P acf/_ptch_max_full_def_KIAS 250.000000000
 P acf/_puff_LMN/0 0.000000000
 P acf/_puff_LMN/1 0.000000000
 P acf/_puff_LMN/2 0.000000000
@@ -37122,7 +37122,7 @@ P acf/_roll_acft_lf_trim_rat 0.000000000
 P acf/_roll_acft_rt_trim_rat 0.000000000
 P acf/_roll_acft_trim_mode 0
 P acf/_roll_co 0.015000000
-P acf/_roll_max_full_def_KIAS 122.975608826
+P acf/_roll_max_full_def_KIAS 250.000000000
 P acf/_roll_to_eng_spo1 0.100000001
 P acf/_roll_to_eng_spo2 0.100000001
 P acf/_rotor_mi_rat 0.500000000
@@ -37498,7 +37498,7 @@ P acf/_tvec_hdng 0.000000000
 P acf/_tvec_ptch 0.000000000
 P acf/_tvec_roll 0.000000000
 P acf/_unfeather_accum_EQ 0
-P acf/_use_cus_gear_damping 0
+P acf/_use_cus_gear_damping 1
 P acf/_use_cus_gear_defs 1
 P acf/_use_manual_prop_inc 0
 P acf/_user_can_fly 1

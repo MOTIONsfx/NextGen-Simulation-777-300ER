@@ -7,9 +7,9 @@ Simple list of the bugs fixed in this copy of the **Stratosphere Studios 777-300
 >
 > All credit for the aircraft, modelling, textures, systems and original code belongs to
 > Stratosphere Studios and their contributors. This repository only contains independent
-> bug fixes and one small added feature.
+> bug fixes and two small added feature sets.
 
-The Lua fixes are in the plugins; the flight-model corrections are in the aircraft data file. After the Lua fixes, all **114 Lua files** still parse cleanly.
+The Lua fixes are in the plugins; the flight-model corrections are in the aircraft data file. After the Lua fixes, all Lua files still parse cleanly.
 
 ---
 
@@ -62,6 +62,10 @@ The Lua fixes are in the plugins; the flight-model corrections are in the aircra
 | 43 | Both CDUs stayed locked until the hidden README page received the code "BOEING", and Windows spawned an `mshta` nag pop-up while locked | Removed the unlock gate, README overlay and splash; the CDU boots straight to IDENT |
 | 44 | Autothrottle treated "both flight directors on" as "both flight directors off" | The FD-off test now requires both switches to be off |
 | 45 | Flap travel used the wrong segment time and scaled the rate with frame time twice, so movement was very slow and changed speed between detents | Each detent segment now uses its own travel time and true seconds-based rate |
+| 46 | The EEC forced the left engine to 30 % N2 every physics frame, so the starter could not spool it and the start never completed | Removed the N2 override |
+| 47 | The ignition release called `shut_down_1` twice and never issued `igniter_contin_off`, leaving the selector latched | Stops the starter and releases the igniters on both engines |
+| 48 | Only the right and APU generators fed the main buses; battery 1 had no source and discharged with the aircraft powered | Set `acf/_buses_always_tied` to `1` (777 automatic bus tie) |
+| 49 | `hasChild()` only read the legacy Sparky744 page wrapper, so every CDU line-select key fell through to the scratchpad; several 3D CDU function keys had no handler | Accepts both page table styles; bound INIT REF, RTE, MENU, DEP ARR, NEXT/PREV PAGE and DELETE |
 
 ---
 
@@ -112,6 +116,10 @@ The Lua fixes are in the plugins; the flight-model corrections are in the aircra
 43. **CDU unlock code** - the flight instruments/CDUs were gated behind a hidden README page that had to be given the code "BOEING" before any CDU key worked, and on Windows a nag pop-up was spawned while locked. The gate, the code-entry handler, the pop-up and the cockpit "READ THE README" overlay and texture are removed, and the CDU now boots straight to the normal IDENT page.
 44. **Autothrottle flight-director state** - the mode logic named its test `flt_dir_off` but compared both flight-director datarefs to 1 (on). That made the autothrottle think the flight directors were off whenever they were on, and vice versa. It now tests for both switches being 0, so SPD mode engages and releases on the correct interlock.
 45. **Flap movement rate** - the flap animation picked a time from the current detent rather than the segment being travelled, then multiplied that time by a fixed frame factor and divided by frame time again at the point of use. The result was inconsistent: some segments crawled and the full 0-to-30 travel took almost a minute. Movement now uses the actual degrees in each detent segment divided by that segment's travel time, applied once per frame; secondary and alternate modes keep their one-third rate. Full travel is about 20 seconds, with the short UP-to-1 and 1-to-5 segments moving quickly and the long 5-to-15 segment moving slowly, as on the real aircraft.
+46. **Engine start** - `B777.28.xt.EEC.lua` wrote 30 to `sim/flightmodel/engine/ENGN_N2_[0]` on every physics frame. The left engine stayed at 30 % N2, the starter could not accelerate it, and the ignition release point (N2 > 55) was never reached. The override and an empty debug loop are removed.
+47. **Ignition selector release** - after start the shutdown branch called `sim/starters/shut_down_1` twice and never stopped the continuous igniters, so the selector stayed latched. It now stops the starter and issues `igniter_contin_off` for both engines.
+48. **Battery source** - the ACF map fed battery 0's bus from the right generator while battery 1 sat on a bus with no source, so it discharged even with the aircraft powered. `P acf/_buses_always_tied` is now `1`, which ties the buses as the real 777 does automatically.
+49. **CDU line-select routing** - `hasChild()` inspected only a `values` wrapper used by the legacy Sparky744 page format. The 777 page tables are plain, so the function always returned false and every line-select key fell through to the scratchpad. It now also checks `rawget(parent, childKey)`. The CDU command names bound in `cockpit.obj` (`func_key/initref`, `rte`, `menu`, `deparr`, `nextpage`, `prevpage`, `key/delete`) also had no XLua handler and are now created and bound.
 
 ---
 
@@ -122,8 +130,32 @@ These are known gaps, but they are either dormant code (never loaded) or feature
 - `calc_stab_trim` (CG-MAC entry) - the UI binding that would call it is commented out.
 - `packL` / `packR` / `trimL` / `trimR` and `wai` / `eai_l` / `eai_r` - dead handlers that are never called.
 - `acarsSystem` and `posreport.lua` - dormant; their loads are commented out.
-- The FMC route/LEGS, VNAV, LNAV, PROGRESS, FIX, HOLD and ATC pages - these are upstream features that were never implemented (the keys deliberately show KEY/FUNCTION INOP), not defects that can be repaired by correcting a line of code.
+- FMC route editing, VNAV, LNAV, HOLD and ATC pages - upstream features that were never implemented (the keys deliberately show KEY/FUNCTION INOP), not defects that can be repaired by correcting a line of code.
+- Route-leg, progress and wind data in the FMC backend - it publishes none, so LEGS is read-only and no route is drawn on the ND.
 - Control-surface travel and the FBW thrust normalisation - these are tuning values with no single correct figure, so they were left as authored and need an in-sim pass.
+
+---
+
+## Added: CDU PROGRESS, FIX and LEGS pages
+
+CDU-only pages, built from the data the aircraft publishes. LNAV, roll modes and the ND are untouched.
+**PROGRESS** - `1/2`: `TO`, `NEXT`, `DEST`, `SEL SPD`, great-circle `DTG`, zulu `ETA` and `FUEL REMAINING`. `2/2`: head or tailwind component, wind, TAS, SAT and fuel used. Reached with the CDU **PROG** key.
+
+**FIX** - enter an airport or navaid ident on `L1` to see magnetic bearing, distance and position from the present position. Empty `L1` recalls the stored fix; `ERASE>` on `R6` clears it. Rejected entries show `INVALID ENTRY` or `NOT IN DATABASE`.
+
+**LEGS** - read-only origin/destination summary with a placeholder leg, or `ROUTE NOT ENTERED`.
+
+---
+
+## Flight-model update in v1.0.5
+
+The supplied ACF refresh is included:
+
+- Outer wing segments 4 and 5 use `tip.afl` instead of repeating `mid1.afl`.
+- Engine and nacelle bodies moved outward to the corrected station.
+- Main-gear damping raised and eagle-claw angles retuned; custom gear damping enabled.
+- Inertia tensor, Vne (330 kt), maximum weight and control-deflection schedules updated.
+- The v1.0.2 wing, horizontal-tail and vertical-tail airfoils and wing segment positions are carried over.
 
 ---
 

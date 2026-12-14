@@ -629876,16 +629876,79 @@ IDX	572595
 IDX	572596
 IDX	572597
 
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	0 11664
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	11664 11664
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	23328 6048
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	29376 6048
 	TRIS	35424 5400
 	TRIS	51615 450
 	TRIS	52065 1626
-	TRIS	73833 28968
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
+TRIS	73833 14484
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
+TRIS	88317 14484
 	TRIS	102801 5400
 	TRIS	108201 5400
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	113601 4200
 	TRIS	117801 642
 	TRIS	118443 4200
@@ -629909,10 +629972,38 @@ IDX	572597
 	TRIS	151233 3888
 	TRIS	177561 5400
 	TRIS	182961 5400
-	TRIS	188361 5832
+TRIS	188361 2916
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
+TRIS	191277 2916
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	204264 1626
 	TRIS	205890 450
 	TRIS	206580 5400
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	234420 3888
 	TRIS	238308 378
 	TRIS	238686 876
@@ -629928,9 +630019,36 @@ IDX	572597
 	TRIS	263388 4200
 	TRIS	267588 642
 	TRIS	268230 4200
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	272430 480
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	276558 480
 	TRIS	277038 10368
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	287406 3240
 	TRIS	290646 15840
 	TRIS	306486 666
@@ -629939,9 +630057,36 @@ IDX	572597
 	TRIS	309198 2766
 	TRIS	311964 10368
 	TRIS	322332 2232
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	324564 288
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	324852 1614
 	TRIS	326466 1878
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	328344 486
 	TRIS	328830 504
 	TRIS	329334 6552
@@ -629953,19 +630098,91 @@ IDX	572597
 	TRIS	353592 2766
 	TRIS	356358 774
 	TRIS	357132 666
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	357798 288
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	358086 15840
 	TRIS	373926 3240
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	388494 1518
 	TRIS	390012 1800
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	391812 30
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	391842 2016
 	TRIS	407094 504
 	TRIS	407598 486
 	TRIS	408084 456
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	408540 456
 	TRIS	408996 1272
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	410268 16110
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	426378 30
 	TRIS	426408 30
 	TRIS	426438 30
@@ -629996,6 +630213,15 @@ IDX	572597
 	TRIS	427188 30
 	TRIS	427218 30
 	TRIS	427248 16110
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 		TRIS	272910 1824
 		TRIS	378990 2376
 		TRIS	464814 396
@@ -630017,6 +630243,15 @@ IDX	572597
 		TRIS	377166 1824
 		TRIS	381366 2376
 	ANIM_end
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	ANIM_begin
 	ANIM_trans	9.2713299	-2.5455201	-8.2480497	9.2713299	-2.5455201	-8.2480497
 	ANIM_rotate_begin	0	0	-1	sim/flightmodel2/engines/engine_rotation_angle_deg[1]
@@ -630031,6 +630266,15 @@ IDX	572597
 		TRIS	336606 6120
 		TRIS	399978 720
 	ANIM_end
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	ANIM_begin
 	ANIM_trans	-9.2713404	-2.5455201	-8.2480497	-9.2713404	-2.5455201	-8.2480497
 	ANIM_rotate_begin	0	0	-1	sim/flightmodel2/engines/engine_rotation_angle_deg[0]
@@ -630045,6 +630289,15 @@ IDX	572597
 		TRIS	335886 720
 		TRIS	393858 6120
 	ANIM_end
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 		TRIS	274734 1824
 		TRIS	383742 2376
 		TRIS	454710 396
@@ -630066,6 +630319,15 @@ IDX	572597
 		TRIS	342726 1824
 		TRIS	386118 2376
 	ANIM_end
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	ANIM_begin
 	ANIM_trans_begin	Strato/B777/engine/vibration_pos[0]
 	ANIM_trans_key	0	-9.2713404	-0.41506001	-2.6763599
@@ -630092,8 +630354,35 @@ IDX	572597
 	TRIS	458082 48
 	TRIS	458130 3600
 	TRIS	461730 3084
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	465210 5328
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 	TRIS	470538 5328
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	TRIS	475866 3084
 	TRIS	478950 3600
 	TRIS	482550 48
@@ -630103,6 +630392,15 @@ IDX	572597
 	TRIS	488814 1584
 	TRIS	490398 2016
 	TRIS	492414 4512
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 		TRIS	51135 240
 		TRIS	194193 10071
 		ANIM_begin
@@ -630476,6 +630774,15 @@ IDX	572597
 			TRIS	572070 528
 		ANIM_end
 		TRIS	554706 648
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 	ANIM_begin
 	ANIM_trans	9.6577597	-0.53264999	-6.5148301	9.6577597	-0.53264999	-6.5148301
 	ANIM_rotate_begin	0	0	-1	Strato/777/engine_cowl_pos[3]
@@ -630866,6 +631173,15 @@ IDX	572597
 		ANIM_end
 		TRIS	512136 648
 	ANIM_end
+ANIM_end
+ANIM_begin
+ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 		TRIS	63762 10071
 		TRIS	510432 648
 		ANIM_begin
@@ -631238,6 +631554,15 @@ IDX	572597
 			TRIS	554322 384
 			TRIS	563544 7614
 		ANIM_end
+ANIM_end
+ANIM_begin
+ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
+ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_key	-1 -1.0
+ANIM_rotate_key	0 0
+ANIM_rotate_key	1 1.0
+ANIM_rotate_end
+ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 		TRIS	40824 10071
 		TRIS	50895 240
 		ANIM_begin
@@ -631610,5 +631935,6 @@ IDX	572597
 			TRIS	548418 528
 		ANIM_end
 		TRIS	555354 576
+ANIM_end
 
 # Build with Blender 4.3.2 (build b'32f5fdce0a0a'). Exported with XPlane2Blender 4.3.3-rc.1+120.20240721221521
