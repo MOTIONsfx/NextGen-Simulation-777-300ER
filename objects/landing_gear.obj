@@ -659491,11 +659491,11 @@ IDX10	599210	599211	599212	599213	599214	599215	599216	599217	599218	599219
 			ANIM_rotate	1	0	0	-46.63017	-46.63017
 			ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[2]
 			ANIM_rotate_key	0	-43.37806
-			ANIM_rotate_key	3.8	-42.658998
-			ANIM_rotate_key	7.5999994	-40.331072
-			ANIM_rotate_key	11.4	-36.489391
-			ANIM_rotate_key	15.2	-32.226584
-			ANIM_rotate_key	19	-30.216648
+			ANIM_rotate_key	2.4	-42.658998
+			ANIM_rotate_key	4.8	-40.331072
+			ANIM_rotate_key	7.2	-36.489391
+			ANIM_rotate_key	9.6	-32.226584
+			ANIM_rotate_key	12	-30.216648
 			ANIM_rotate_end
 				TRIS	331932 192
 				TRIS	332124 1434
@@ -659517,11 +659517,11 @@ IDX10	599210	599211	599212	599213	599214	599215	599216	599217	599218	599219
 			ANIM_rotate	1	0	0	-45.159387	-45.159387
 			ANIM_trans_begin	Strato/777/custom_eagle_claw[1]
 			ANIM_trans_key	0	5.0302595	-4.7646092	1.0241499
-			ANIM_trans_key	19	5.0302595	-4.2937193	1.1733298
+			ANIM_trans_key	12	5.0302595	-4.2937193	1.1733298
 			ANIM_trans_end
 			ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[1]
 			ANIM_rotate_key	0	-44.841397
-			ANIM_rotate_key	19	-31.070356
+			ANIM_rotate_key	12	-31.070356
 			ANIM_rotate_end
 				TRIS	375786 192
 			ANIM_end
@@ -659545,7 +659545,7 @@ IDX10	599210	599211	599212	599213	599214	599215	599216	599217	599218	599219
 		ANIM_rotate	1	0	0	8.3720593	8.3720593
 		ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[2]
 		ANIM_rotate_key	0	19.277166
-		ANIM_rotate_key	19	44.105144
+		ANIM_rotate_key	12	44.105144
 		ANIM_rotate_end
 			TRIS	239016 324
 			TRIS	316794 1320
@@ -659558,60 +659558,60 @@ IDX10	599210	599211	599212	599213	599214	599215	599216	599217	599218	599219
 							ANIM_rotate	1	0	0	-64.665736	-64.665736
 							ANIM_rotate_begin	0	1	-0	Strato/777/custom_eagle_claw[2]
 							ANIM_rotate_key	0	-2.3376679
-							ANIM_rotate_key	19	-1.9068035
+							ANIM_rotate_key	12	-1.9068035
 							ANIM_rotate_end
 							ANIM_rotate_begin	0	0	-1	Strato/777/custom_eagle_claw[2]
 							ANIM_rotate_key	0	-0.98892516
-							ANIM_rotate_key	19	-1.6753285
+							ANIM_rotate_key	12	-1.6753285
 							ANIM_rotate_end
 							ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[2]
 							ANIM_rotate_key	0	8.2345495
-							ANIM_rotate_key	19	-10.130467
+							ANIM_rotate_key	12	-10.130467
 							ANIM_rotate_end
 								TRIS	320106 720
 								ANIM_begin
 								ANIM_trans	-0	-0.10907	0.03351	-0	-0.10907	0.03351
 								ANIM_rotate_begin	0	1	-0	Strato/777/custom_eagle_claw[2]
 								ANIM_rotate_key	0	-1.5773528
-								ANIM_rotate_key	19	-1.5693314
+								ANIM_rotate_key	12	-1.5693314
 								ANIM_rotate_end
 								ANIM_rotate_begin	0	0	-1	Strato/777/custom_eagle_claw[2]
 								ANIM_rotate_key	0	2.1938555
-								ANIM_rotate_key	19	0.40450822
+								ANIM_rotate_key	12	0.40450822
 								ANIM_rotate_end
 								ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[2]
 								ANIM_rotate_key	0	12.912177
-								ANIM_rotate_key	19	-13.922874
+								ANIM_rotate_key	12	-13.922874
 								ANIM_rotate_end
 									TRIS	276522 720
 									ANIM_begin
 									ANIM_trans	-0	-0.078330003	0.0094799995	-0	-0.078330003	0.0094799995
 									ANIM_rotate_begin	0	1	-0	Strato/777/custom_eagle_claw[2]
 									ANIM_rotate_key	0	0.011459156
-									ANIM_rotate_key	19	0.29220849
+									ANIM_rotate_key	12	0.29220849
 									ANIM_rotate_end
 									ANIM_rotate_begin	0	0	-1	Strato/777/custom_eagle_claw[2]
 									ANIM_rotate_key	0	-0.31398086
-									ANIM_rotate_key	19	-1.4891173
+									ANIM_rotate_key	12	-1.4891173
 									ANIM_rotate_end
 									ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[2]
 									ANIM_rotate_key	0	-4.6713247
-									ANIM_rotate_key	19	-22.700588
+									ANIM_rotate_key	12	-22.700588
 									ANIM_rotate_end
 										TRIS	313218 1104
 										ANIM_begin
 										ANIM_trans	0	-0.15312999	-0.055	0	-0.15312999	-0.055
 										ANIM_rotate_begin	0	1	-0	Strato/777/custom_eagle_claw[2]
 										ANIM_rotate_key	0	4.0869081
-										ANIM_rotate_key	19	0
+										ANIM_rotate_key	12	0
 										ANIM_rotate_end
 										ANIM_rotate_begin	0	0	-1	Strato/777/custom_eagle_claw[2]
 										ANIM_rotate_key	0	-2.0259788
-										ANIM_rotate_key	19	0
+										ANIM_rotate_key	12	0
 										ANIM_rotate_end
 										ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[2]
 										ANIM_rotate_key	0	37.202148
-										ANIM_rotate_key	19	28.62096
+										ANIM_rotate_key	12	28.62096
 										ANIM_rotate_end
 											TRIS	314322 2472
 										ANIM_end
@@ -659639,7 +659639,7 @@ IDX10	599210	599211	599212	599213	599214	599215	599216	599217	599218	599219
 			ANIM_trans	0	-0.36585999	-0.12444	0	-0.36585999	-0.12444
 			ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[1]
 			ANIM_rotate_key	0	0
-			ANIM_rotate_key	19	18.999853
+			ANIM_rotate_key	12	18.999853
 			ANIM_rotate_end
 				TRIS	239340 216
 				TRIS	248400 282
@@ -661756,8 +661756,8 @@ IDX10	599210	599211	599212	599213	599214	599215	599216	599217	599218	599219
 			ANIM_rotate	1	0	0	-46.63017	-46.63017
 			ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[1]
 			ANIM_rotate_key	0	-43.37806
-			ANIM_rotate_key	11.4	-39.559298
-			ANIM_rotate_key	19	-30.982121
+			ANIM_rotate_key	7.2	-39.559298
+			ANIM_rotate_key	12	-30.982121
 			ANIM_rotate_end
 				TRIS	421464 192
 				TRIS	421656 1434
@@ -661779,11 +661779,11 @@ IDX10	599210	599211	599212	599213	599214	599215	599216	599217	599218	599219
 			ANIM_rotate	1	0	0	-45.159387	-45.159387
 			ANIM_trans_begin	Strato/777/custom_eagle_claw[1]
 			ANIM_trans_key	0	5.0302595	-4.7646092	1.0241499
-			ANIM_trans_key	19	5.0302595	-4.2937193	1.1733298
+			ANIM_trans_key	12	5.0302595	-4.2937193	1.1733298
 			ANIM_trans_end
 			ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[1]
 			ANIM_rotate_key	0	-44.841397
-			ANIM_rotate_key	19	-31.070356
+			ANIM_rotate_key	12	-31.070356
 			ANIM_rotate_end
 				TRIS	453600 192
 			ANIM_end
@@ -661793,7 +661793,7 @@ IDX10	599210	599211	599212	599213	599214	599215	599216	599217	599218	599219
 		ANIM_rotate	1	0	0	8.3720593	8.3720593
 		ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[1]
 		ANIM_rotate_key	0	19.277166
-		ANIM_rotate_key	19	44.105144
+		ANIM_rotate_key	12	44.105144
 		ANIM_rotate_end
 			TRIS	253068 1320
 			TRIS	385278 324
@@ -661806,60 +661806,60 @@ IDX10	599210	599211	599212	599213	599214	599215	599216	599217	599218	599219
 							ANIM_rotate	1	0	0	-64.665736	-64.665736
 							ANIM_rotate_begin	0	1	-0	Strato/777/custom_eagle_claw[1]
 							ANIM_rotate_key	0	-2.3376679
-							ANIM_rotate_key	19	-1.9068035
+							ANIM_rotate_key	12	-1.9068035
 							ANIM_rotate_end
 							ANIM_rotate_begin	0	0	-1	Strato/777/custom_eagle_claw[1]
 							ANIM_rotate_key	0	-0.98892516
-							ANIM_rotate_key	19	-1.6753285
+							ANIM_rotate_key	12	-1.6753285
 							ANIM_rotate_end
 							ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[1]
 							ANIM_rotate_key	0	8.2345495
-							ANIM_rotate_key	19	-10.130467
+							ANIM_rotate_key	12	-10.130467
 							ANIM_rotate_end
 								TRIS	248682 720
 								ANIM_begin
 								ANIM_trans	0	-0.10907	0.03351	0	-0.10907	0.03351
 								ANIM_rotate_begin	0	1	-0	Strato/777/custom_eagle_claw[1]
 								ANIM_rotate_key	0	-1.5773528
-								ANIM_rotate_key	19	-1.5693314
+								ANIM_rotate_key	12	-1.5693314
 								ANIM_rotate_end
 								ANIM_rotate_begin	0	0	-1	Strato/777/custom_eagle_claw[1]
 								ANIM_rotate_key	0	2.1938555
-								ANIM_rotate_key	19	0.40450822
+								ANIM_rotate_key	12	0.40450822
 								ANIM_rotate_end
 								ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[1]
 								ANIM_rotate_key	0	12.912177
-								ANIM_rotate_key	19	-13.922874
+								ANIM_rotate_key	12	-13.922874
 								ANIM_rotate_end
 									TRIS	321978 720
 									ANIM_begin
 									ANIM_trans	-0	-0.078330003	0.0094799995	-0	-0.078330003	0.0094799995
 									ANIM_rotate_begin	0	1	-0	Strato/777/custom_eagle_claw[1]
 									ANIM_rotate_key	0	0.011459156
-									ANIM_rotate_key	19	0.29220849
+									ANIM_rotate_key	12	0.29220849
 									ANIM_rotate_end
 									ANIM_rotate_begin	0	0	-1	Strato/777/custom_eagle_claw[1]
 									ANIM_rotate_key	0	-0.31398086
-									ANIM_rotate_key	19	-1.4891173
+									ANIM_rotate_key	12	-1.4891173
 									ANIM_rotate_end
 									ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[1]
 									ANIM_rotate_key	0	-4.6713247
-									ANIM_rotate_key	19	-22.700588
+									ANIM_rotate_key	12	-22.700588
 									ANIM_rotate_end
 										TRIS	598116 1104
 										ANIM_begin
 										ANIM_trans	0	-0.15312999	-0.055	0	-0.15312999	-0.055
 										ANIM_rotate_begin	0	1	-0	Strato/777/custom_eagle_claw[1]
 										ANIM_rotate_key	0	4.0869081
-										ANIM_rotate_key	19	0
+										ANIM_rotate_key	12	0
 										ANIM_rotate_end
 										ANIM_rotate_begin	0	0	-1	Strato/777/custom_eagle_claw[1]
 										ANIM_rotate_key	0	-2.0259788
-										ANIM_rotate_key	19	0
+										ANIM_rotate_key	12	0
 										ANIM_rotate_end
 										ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[1]
 										ANIM_rotate_key	0	37.202148
-										ANIM_rotate_key	19	28.62096
+										ANIM_rotate_key	12	28.62096
 										ANIM_rotate_end
 											TRIS	264186 2472
 										ANIM_end
@@ -661887,7 +661887,7 @@ IDX10	599210	599211	599212	599213	599214	599215	599216	599217	599218	599219
 			ANIM_trans	0	-0.36585999	-0.12444	0	-0.36585999	-0.12444
 			ANIM_rotate_begin	1	0	-0	Strato/777/custom_eagle_claw[2]
 			ANIM_rotate_key	0	0
-			ANIM_rotate_key	19	18.999853
+			ANIM_rotate_key	12	18.999853
 			ANIM_rotate_end
 				TRIS	153024 19128
 				TRIS	172152 19128

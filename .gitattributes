@@ -3,3 +3,6 @@
 
 # Keep binary documents byte-exact
 *.pdf -text
+
+# Large 3D objects are binary; never normalize or convert line endings
+*.obj -text
