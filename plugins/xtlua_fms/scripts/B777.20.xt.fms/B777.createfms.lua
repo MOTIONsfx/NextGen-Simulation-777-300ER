@@ -197,7 +197,12 @@ function keyDown(fmsModule, key) -- only page keys have delay, not entry ones
     fmsModules[fmsModule]:notify("advs", advsMsgs[1])
     return
   elseif key=="next" then
-    if fmsModules[fmsModule].pgNo < fmsPages[page]:getNumPages(fmsModule) then
+    local pageTable = fmsPages[page]
+    local numPages = 1
+    if pageTable and type(pageTable.getNumPages) == "function" then
+      numPages = tonumber(pageTable:getNumPages(fmsModule)) or 1
+    end
+    if fmsModules[fmsModule].pgNo < numPages then
       fmsModules[fmsModule].targetpgNo = fmsModules[fmsModule].pgNo + 1
     else
       fmsModules[fmsModule].targetpgNo = 1
@@ -206,10 +211,15 @@ function keyDown(fmsModule, key) -- only page keys have delay, not entry ones
     switchCustomMode()
     return
   elseif key=="prev" then
+    local pageTable = fmsPages[page]
+    local numPages = 1
+    if pageTable and type(pageTable.getNumPages) == "function" then
+      numPages = tonumber(pageTable:getNumPages(fmsModule)) or 1
+    end
     if fmsModules[fmsModule].pgNo > 1 then
       fmsModules[fmsModule].targetpgNo = fmsModules[fmsModule].pgNo - 1
     else
-      fmsModules[fmsModule].targetpgNo = fmsPages[page]:getNumPages(fmsModule)
+      fmsModules[fmsModule].targetpgNo = numPages
     end
     print(fmsModule.. " did " .. key .. " for " .. page)
     switchCustomMode()
@@ -541,20 +551,21 @@ function setDREFs(fmsO,cduid,fmsid,keyid,fmskeyid) -- fmsObject | xp cdu | id fo
   B777CMD_fms1_key_slash              = deferred_command("Strato/B777/".. fmskeyid .. "/key/slash", "FMS1 Key '/'", fmsKeyFunc[fmsO.id]["funcs"]["key_slash_CMDhandler"])
   B777CMD_fms1_key_clear              = deferred_command("Strato/B777/".. fmskeyid .. "/key/clear", "FMS1 KEY CLR", fmsKeyFunc[fmsO.id]["funcs"]["key_clear_CMDhandler"])
 
-  -- The 3D CDU keys are bound in cockpit.obj using the real 777 key names, while the
-  -- pages above still use the original Sparky744 key names. Bind both sets so every
-  -- key on the CDU works regardless of which name the object file uses.
+  -- The left CDU is bound in cockpit.obj using the real 777 key names, while the
+  -- pages above still use the original Sparky744 key names. Bind the real names to
+  -- the keyDown() names so the DEP ARR key reaches DEPARRINDEX and the keys that
+  -- have no page yet report KEY/FUNCTION INOP like the legacy names do.
   local cduKeyAliases = {
-    {command = "func_key/initref",  key = "index"},
-    {command = "func_key/rte",      key = "fpln"},
-    {command = "func_key/menu",     key = "menu"},
-    {command = "func_key/deparr",   key = "dep_arr"},
-    {command = "func_key/altn",     key = "altn"},
-    {command = "func_key/vnav",     key = "vnav"},
-    {command = "func_key/fmccomm",  key = "fmccomm"},
-    {command = "func_key/nextpage", key = "next"},
-    {command = "func_key/prevpage", key = "prev"},
-    {command = "key/delete",        key = "del"},
+    {command = "func_key/initref",  key = "index"},   -- INIT REF
+    {command = "func_key/rte",      key = "fpln"},    -- RTE
+    {command = "func_key/menu",     key = "menu"},    -- MENU
+    {command = "func_key/deparr",   key = "clb"},     -- DEP ARR
+    {command = "func_key/altn",     key = "crz"},     -- ALTN
+    {command = "func_key/vnav",     key = "des"},     -- VNAV
+    {command = "func_key/fmccomm",  key = "hold"},    -- FMC COMM
+    {command = "func_key/nextpage", key = "next"},    -- NEXT PAGE
+    {command = "func_key/prevpage", key = "prev"},    -- PREV PAGE
+    {command = "key/delete",        key = "del"},     -- DELETE
   }
   for _, alias in ipairs(cduKeyAliases) do
     local keyName = alias.key
@@ -567,13 +578,35 @@ end
 
 B777DR_backend_showSelWpt = {find_dataref("Strato/777/FMC/FMC_L/SEL_WPT/is_active"), find_dataref("Strato/777/FMC/FMC_R/SEL_WPT/is_active")}
 
+-- A page bug must never take the whole FMS down. This runs from after_physics, and
+-- xtlua stops the script when a callback throws, which freezes every CDU. Page
+-- handlers are therefore called through pcall and fall back to a blank page.
+local function blankPage()
+  local page = {}
+  for i = 1, 13 do page[i] = string.rep(" ", 24) end
+  return page
+end
+
+local function callPageHandler(pageTable, handler, pgNo, fmsID)
+  local func = pageTable and pageTable[handler]
+  if type(func) ~= "function" then return blankPage() end
+
+  local ok, result = pcall(func, pageTable, pgNo, fmsID)
+  if ok and type(result) == "table" then return result end
+
+  print("FMS page error: "..tostring(pageTable and pageTable.name).."."..handler..
+        " "..tostring(result))
+  return blankPage()
+end
+
 function fms:B777_fms_display()
 
   local thisID = self.id
 
   local page=self.currentPage
-  local fmsPage = fmsPages[page]:getPage(self.pgNo,thisID);
-  local fmsPagesmall = fmsPages[page]:getSmallPage(self.pgNo,thisID);
+  local pageTable = fmsPages[page]
+  local fmsPage = callPageHandler(pageTable, "getPage", self.pgNo, thisID)
+  local fmsPagesmall = callPageHandler(pageTable, "getSmallPage", self.pgNo, thisID)
 
   --TODO: Coloring code below is janky! Would like to replace with a stack-based system.
   for i, input in ipairs(fmsPage) do

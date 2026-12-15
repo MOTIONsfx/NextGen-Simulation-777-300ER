@@ -8,7 +8,9 @@
 *****************************************************************************************
 --]]
 
-local simDR_mag_variation = find_dataref("sim/flightmodel/position/magnetic_variation")
+-- Namespace global: in xtlua reading a global dataref returns its value, while
+-- find_dataref() returns a wrapper table.
+B777DR_fix_mag_variation = find_dataref("sim/flightmodel/position/magnetic_variation")
 
 local BLANK = string.rep(" ", 24)
 
@@ -121,7 +123,7 @@ fmsPages["FIX"].getPage = function(self, pgNo, fmsID)
     local brgText, distText, posText = "---`", "---", ""
     if hasFix then
         local brg = bearingTo(simDR_latitude, simDR_longitude, state.lat, state.lon)
-                    - simDR_mag_variation
+                    - B777DR_fix_mag_variation
         brg = (brg + 360) % 360
         local dist = getDistance(simDR_latitude, simDR_longitude, state.lat, state.lon)
         if dist > 999 then dist = 999 end

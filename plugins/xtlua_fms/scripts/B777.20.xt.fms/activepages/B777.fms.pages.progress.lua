@@ -9,13 +9,15 @@
 *****************************************************************************************
 --]]
 
-local simDR_ground_speed  = find_dataref("sim/cockpit2/gauges/indicators/ground_speed_kt")
-local simDR_true_speed    = find_dataref("sim/cockpit2/gauges/indicators/true_airspeed_kts_pilot")
-local simDR_wind_dir      = find_dataref("sim/cockpit2/gauges/indicators/wind_heading_deg_mag")
-local simDR_wind_speed    = find_dataref("sim/cockpit2/gauges/indicators/wind_speed_kts")
-local simDR_sat           = find_dataref("sim/cockpit2/temperature/outside_air_temp_degc")
-local simDR_mag_variation = find_dataref("sim/flightmodel/position/magnetic_variation")
-local simDR_track         = find_dataref("sim/flightmodel/position/hpath")
+-- These must be namespace globals, not locals: in xtlua reading a global dataref
+-- returns its value, while find_dataref() returns a wrapper table.
+B777DR_prog_ground_speed  = find_dataref("sim/cockpit2/gauges/indicators/ground_speed_kt")
+B777DR_prog_true_speed    = find_dataref("sim/cockpit2/gauges/indicators/true_airspeed_kts_pilot")
+B777DR_prog_wind_dir      = find_dataref("sim/cockpit2/gauges/indicators/wind_heading_deg_mag")
+B777DR_prog_wind_speed    = find_dataref("sim/cockpit2/gauges/indicators/wind_speed_kts")
+B777DR_prog_sat           = find_dataref("sim/cockpit2/temperature/outside_air_temp_degc")
+B777DR_prog_mag_variation = find_dataref("sim/flightmodel/position/magnetic_variation")
+B777DR_prog_track         = find_dataref("sim/flightmodel/position/hpath")
 
 local BLANK = string.rep(" ", 24)
 
@@ -120,7 +122,7 @@ end
 
 local function progressPage1(fmsID)
     local dest = destinationIdent() or "----"
-    local gs = simDR_ground_speed
+    local gs = B777DR_prog_ground_speed
     local dtgText, etaText = "--- NM", "---Z"
 
     local _, lat, lon = destinationPosition()
@@ -151,9 +153,9 @@ local function progressPage1(fmsID)
 end
 
 local function progressPage2()
-    local track = simDR_track
-    local windTrue = (simDR_wind_dir + simDR_mag_variation + 360) % 360
-    local component = simDR_wind_speed * math.cos(math.rad(windTrue - track))
+    local track = B777DR_prog_track
+    local windTrue = (B777DR_prog_wind_dir + B777DR_prog_mag_variation + 360) % 360
+    local component = B777DR_prog_wind_speed * math.cos(math.rad(windTrue - track))
     local componentLabel = component >= 0 and "H/WIND" or "T/WIND"
 
     local page = {}
@@ -162,11 +164,11 @@ local function progressPage2()
     page[3]  = render{{2, componentLabel}, {21, string.format("%.0f KT", math.abs(component))}}
     page[4]  = blankLine()
     page[5]  = render{{2, "WIND"}, {18, string.format("%03.0f/%03.0f",
-                   (simDR_wind_dir + 360) % 360, simDR_wind_speed)}}
+                   (B777DR_prog_wind_dir + 360) % 360, B777DR_prog_wind_speed)}}
     page[6]  = blankLine()
-    page[7]  = render{{2, "TAS"}, {19, string.format("%.0f KT", simDR_true_speed)}}
+    page[7]  = render{{2, "TAS"}, {19, string.format("%.0f KT", B777DR_prog_true_speed)}}
     page[8]  = blankLine()
-    page[9]  = render{{2, "SAT"}, {19, string.format("%.0f C", simDR_sat)}}
+    page[9]  = render{{2, "SAT"}, {19, string.format("%.0f C", B777DR_prog_sat)}}
     page[10] = blankLine()
     page[11] = render{{2, "FUEL USED"}, {19, displayWeight(B777DR_engine_used_fuel)}}
     page[12] = blankLine()

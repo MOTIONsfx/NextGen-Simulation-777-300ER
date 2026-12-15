@@ -999,8 +999,16 @@ end
 
 function fmsFunctions.setDataref(fmsO, input)
 	local value = split(input, "___")
+	if value[1] == nil or value[2] == nil then return end
+
 	local dr = find_dataref(value[1])
-	dr = value[2]
+	if dr == nil or type(dr.__set) ~= "function" then
+		print("ERROR: FMS setDataref cannot write "..tostring(value[1]))
+		return
+	end
+
+	-- find_dataref() returns a wrapper table, so the value has to go through __set
+	dr.__set(dr, tonumber(value[2]) or value[2])
 end
 
 function fmsFunctions.selectWPT(fmsO, wpt)
