@@ -17,7 +17,11 @@ After the fixes, all Lua files still parse cleanly. The aircraft's original `REA
 - **Paging** - NEXT and PREV PAGE no longer index a missing page table on a page without a page count.
 - **Landing gear transit** - the per-frame gear steps had never been matched to the aircraft and gave a 19-second retraction. A full cycle now takes about 10 seconds (main 10.4 s retract / 9.9 s extend, nose 9.5 s / 8.8 s) and still scales with hydraulic pressure.
 
-No ACF value and no airfoil changed in v1.0.6: the aircraft file is byte-identical to v1.0.5.
+No airfoil changed in v1.0.6.
+
+**Flight model**
+
+- v1.0.6 ACF refresh: lower roll, pitch and yaw inertia (Jxx 42.98, Jyy 53.48, Jzz 32.81 unit mass), maximum weight 774,999.9 lb, corrected fuel-tank lateral arms, and trimmed main and nose gear strut force limits.
 
 ## Previous release: v1.0.5
 
