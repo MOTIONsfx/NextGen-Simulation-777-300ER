@@ -3,11 +3,23 @@
 [![Discord](https://img.shields.io/badge/Discord-community%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/9SUeY7FBx)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
-A continued community update of the Stratosphere Studios 777-300ER with **49 high-confidence bug fixes**, the corrected wing and tail flight model, a **weather radar control page**, and new **CDU PROGRESS, FIX and read-only LEGS pages**.
+A continued community update of the Stratosphere Studios 777-300ER with **49 high-confidence bug fixes**, the corrected wing and tail flight model, a **weather radar control page**, new **CDU PROGRESS, FIX and LEGS pages**, and a CDU-freeze fix with a realistic landing gear transit in **v1.0.6**.
 
 After the fixes, all Lua files still parse cleanly. The aircraft's original `README.md` is preserved as `AIRCRAFT_README.md`.
 
-## Latest release: v1.0.5
+## Latest release: v1.0.6
+
+**Defect fixes**
+
+- **Frozen CDU** - the PROGRESS and FIX pages stored their `find_dataref()` handles in local variables. xtlua only unwraps a handle when it is read through the namespace, so the first comparison threw inside `after_physics`, xtlua disabled the FMS script, and every page and key stopped responding until the aircraft was reloaded. The handles are namespace globals now.
+- **Page safety** - `getPage()` and `getSmallPage()` are called through `pcall`. A page that throws is logged, draws blank and leaves the rest of the CDU alive, so one bad page can never take the FMS down again.
+- **Left CDU keys** - DEP ARR was mapped to the legacy HOLD key and answered KEY/FUNCTION INOP. It now opens DEP/ARR INDEX; ALTN, VNAV, FMC COMM and DELETE are bound to their pages too.
+- **Paging** - NEXT and PREV PAGE no longer index a missing page table on a page without a page count.
+- **Landing gear transit** - the per-frame gear steps had never been matched to the aircraft and gave a 19-second retraction. A full cycle now takes about 10 seconds (main 10.4 s retract / 9.9 s extend, nose 9.5 s / 8.8 s) and still scales with hydraulic pressure.
+
+No ACF value and no airfoil changed in v1.0.6: the aircraft file is byte-identical to v1.0.5.
+
+## Previous release: v1.0.5
 
 **Defect fixes**
 
