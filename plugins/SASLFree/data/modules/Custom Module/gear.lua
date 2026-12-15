@@ -676,17 +676,22 @@ end
 function MoveGear()
 	local mlg_step = 0
 	local nose_gear_step = 0
+	-- Transit rates are per frame at 60 fps (see the f_time/0.0166 scaling below).
+	-- They give a realistic full cycle of about 10 s instead of the ~19 s the old
+	-- constants produced: main retraction 3000 psi -> 10.4 s, main extension
+	-- 200 psi -> 9.9 s, nose retraction 2540 psi -> 9.5 s, nose extension
+	-- 100 psi -> 8.8 s.
 	--Updating main landing gear retraction speed
 	if actuator_press[2] >= 1000 then
-		mlg_step = 0.0009 * (actuator_press[2] - 1000) / 2000 * -1
+		mlg_step = 0.0016 * (actuator_press[2] - 1000) / 2000 * -1
 	else
-		mlg_step = 0.0011 * (1000 - actuator_press[2]) / 1000
+		mlg_step = 0.0021 * (1000 - actuator_press[2]) / 1000
 	end
 	--Updating nose landing gear retraction speed
 	if actuator_press[1] >= 700 then
-		nose_gear_step = 0.0012 * (actuator_press[1] - 700) / 2100 * -1
+		nose_gear_step = 0.0020 * (actuator_press[1] - 700) / 2100 * -1
 	else
-		nose_gear_step = 0.0013 * (700 - actuator_press[1]) / 700
+		nose_gear_step = 0.0022 * (700 - actuator_press[1]) / 700
 	end
 	--Limiting nose landing gear deployment
 	if get(nw_actual) + nose_gear_step >= 1 then
