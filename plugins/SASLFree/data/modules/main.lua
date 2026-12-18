@@ -184,6 +184,7 @@ components = {
 	fctl {},
 	auto_thr {},
 	eec {},
+	engine_shake {},
 	autobrk {},
 	gear {},
 	eicascheck {
