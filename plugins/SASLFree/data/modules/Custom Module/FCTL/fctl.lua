@@ -10,6 +10,7 @@ addSearchPath(moduleDirectory .. "/Custom Module/")
 
 include("misc_tools.lua")
 include("constants.lua")
+include("controls.lua")
 
 --Finding sim datarefs
 
@@ -147,6 +148,7 @@ flap_handle_used = createGlobalPropertyf("Strato/777/flaps/handle_used", 0)
 flap_settings = {0, 1, 9, 15, 20, 25, 30}
 flap_times = {0.4, 1.4, 8, 4.8, 1.9, 3.17}
 flap_sys_md = FLAP_MD_PRI
+local slatIsolated=globalPropertyi("Strato/777/hydraulics/slat_isolated")
 slat_sys_md = FLAP_MD_PRI
 autoslat_last_sec = -AUTOSLAT_HO_SEC
 
@@ -282,98 +284,63 @@ function GetClosestFlapSetting()
 	return tmp
 end
 
+local extAvailable=globalPropertyfa("Strato/777/electrical/available")
+local leftMain=globalPropertyf("Strato/777/cockpit/elec/left_main_bus_volts")
+local rightMain=globalPropertyf("Strato/777/cockpit/elec/right_main_bus_volts")
+local detent,secondaryMid=1,false
+local limits={330,275,245,230,225,200,180}
+local function liftValid(x,maxValue)
+    return x==x and x>=-.02 and x<=maxValue+.02
+end
+local function inhibited()
+    local votes=controlBit(get(engn_n2,1)<50)+controlBit(get(engn_n2,2)<50)+controlBit(get(extAvailable,2)==1)
+    return get(on_ground)==1 and get(gs_kts)<40 and get(sys_C_press)<FLAP_MIN_SYS_C_PRESS_PSI and votes>=2
+end
+local function electric()
+    return get(leftMain)>100 or get(rightMain)>100
+end
 function UpdateFlapMode()
-	if get(flap_altn) == 1 then
-		flap_sys_md = FLAP_MD_ALTN
-		set(flap_load_relief, 0)
-	else
-		local absdiff = math.abs((get(inbd_flap_L)+get(outbd_flap_L))-
-			(get(inbd_flap_R)+get(outbd_flap_R)))
-		local avg_pos = (get(inbd_flap_L)+get(outbd_flap_L)+get(inbd_flap_R)+get(outbd_flap_R))/4
-
-		if absdiff > FLAP_MAX_LK_DEV then
-			flap_sys_md = FLAP_MD_SEC_LOCK
-			set(flap_load_relief, 0)
-			return
-		end
-		local sec_inh = 0
-		if (get(sys_C_press) < FLAP_MIN_SYS_C_PRESS_PSI and get(gs_kts) < 40 and 
-			(get(engn_n2, 1) <= 50 or get(engn_n2, 2) <= 50)) then
-			sec_inh = 1
-		end
-		local tgt_dev = math.abs(get(flap_tgt)-avg_pos)
-		if get(sys_C_press) < FLAP_MIN_SYS_C_PRESS_PSI and sec_inh == 0 and (tgt_dev >= 0.1 or flap_sys_md == FLAP_MD_SEC) then
-			flap_sys_md = FLAP_MD_SEC
-			set(flap_load_relief, 0)
-		else
-			flap_sys_md = FLAP_MD_PRI
-		end
-	end
+    local l,r,lo,ro=get(inbd_flap_L),get(inbd_flap_R),get(outbd_flap_L),get(outbd_flap_R)
+    if get(flap_altn)==1 then flap_sys_md=FLAP_MD_ALTN
+    elseif not (liftValid(l,30) and liftValid(r,30) and liftValid(lo,30) and liftValid(ro,30))
+        or math.max(math.abs(l-r),math.abs(lo-ro),math.abs(l-lo),math.abs(r-ro))>FLAP_MAX_LK_DEV then
+        flap_sys_md=FLAP_MD_SEC_LOCK
+    elseif get(sys_C_press)<FLAP_MIN_SYS_C_PRESS_PSI and not inhibited() and
+        (math.abs(get(flap_tgt)-r)>.01 or flap_sys_md==FLAP_MD_SEC and r>.01) then flap_sys_md=FLAP_MD_SEC
+    else flap_sys_md=FLAP_MD_PRI end
 end
-
 function UpdateSlatMode()
-	if get(flap_altn) == 1 then
-		slat_sys_md = FLAP_MD_ALTN
-	else
-		local s_dev = math.abs(get(slat_1)-get(slat_2))
-		if s_dev > SLAT_MAX_LK_DEV then
-			slat_sys_md = FLAP_MD_SEC_LOCK
-			return
-		end
-		local sec_inh = 0
-		if (get(sys_C_press) < FLAP_MIN_SYS_C_PRESS_PSI and get(gs_kts) < 40 and 
-			(get(engn_n2, 1) <= 50 or get(engn_n2, 2) <= 50)) then
-			sec_inh = 1
-		end
-		local avg_pos = (get(slat_1)+get(slat_2))/2
-		local tgt_dev = math.abs(get(slat_tgt)-avg_pos)
-		if get(sys_C_press) < FLAP_MIN_SYS_C_PRESS_PSI and sec_inh == 0 and (tgt_dev >= 0.1 or slat_sys_md == FLAP_MD_SEC) then
-			slat_sys_md = FLAP_MD_SEC
-		else
-			slat_sys_md = FLAP_MD_PRI
-		end
-	end
+    local l,r=get(slat_1),get(slat_2)
+    if get(flap_altn)==1 then slat_sys_md=FLAP_MD_ALTN
+    elseif not liftValid(l,1) or not liftValid(r,1) or math.abs(l-r)>SLAT_MAX_LK_DEV then
+        slat_sys_md=FLAP_MD_SEC_LOCK
+    elseif (get(slatIsolated)==1 or get(sys_C_press)<FLAP_MIN_SYS_C_PRESS_PSI) and not inhibited()
+        and (math.abs(get(slat_tgt)-l)>.001 or slat_sys_md==FLAP_MD_SEC and l>.001) then
+        if slat_sys_md~=FLAP_MD_SEC then secondaryMid=math.abs(l-.5)<.01 end
+        slat_sys_md=FLAP_MD_SEC
+    else slat_sys_md=FLAP_MD_PRI end
 end
-
+local hydraulicLoad=globalPropertyfae("Strato/777/hydraulics/load",7)
 function SetFlapTarget()
-	cas_limits = {-1, 265, 245, 230, 225, 200, 180} --limits in knots for load relief system
-	local h_load = globalPropertyfae("Strato/777/hydraulics/load", 7)
-	local flap_pos = get(flaps)
-	local index = indexOf(FLAP_HDL_DTTS, get(flap_handle), 1)
-	if flap_sys_md == FLAP_MD_PRI then
-		local avg_cas = (get(cas_pilot) + get(cas_copilot)) / 2
-		if index ~= nil then
-			if avg_cas > cas_limits[index] and get(flap_handle) >= 0.5 or (get(flap_handle) > 0 and flap_pos == 0 and avg_cas > 140 and (get(altitude_pilot) >= 20000 or get(altitude_copilot) >= 20000 or get(altitude_stdby) >= 20000)) then --load relief system only triggers with flaps 15 or below
-				if get(flap_load_relief) ~= 1 then
-					set(flap_load_relief, 1)
-				end
-				if flap_pos > 5 then
-					for i = index,3,-1 do
-						if cas_limits[i] > avg_cas or i == 3 then --load relief retraction is limited to flap 5 idk why but the fcom says it
-							set(flap_tgt, FLAP_STGS[i])
-							break
-						end
-					end
-				end
-			else
-				if get(flap_load_relief) ~= 0 then
-					set(flap_load_relief, 0)
-				end
-				set(flap_tgt, FLAP_STGS[index])
-			end
-		else
-			set(flap_tgt, flap_pos)
-		end
-	elseif flap_sys_md == FLAP_MD_SEC and index ~= nil then
-		set(flap_tgt, FLAP_STGS[index])
-	else
-		set(flap_tgt, flap_pos)
-	end
-	if get(flap_tgt) ~= flap_pos and flap_sys_md == FLAP_MD_PRI then --update load dataref
-		set(h_load, 0.2)
-	else
-		set(h_load, 0)
-	end
+    local h=get(flap_handle)
+    local requested=math.max(1,math.min(7,math.floor(h*6+.5)+1))
+    local avg=(get(cas_pilot)+get(cas_copilot))*.5
+    local permit=7
+    while permit>3 and avg>limits[permit] do permit=permit-1 end
+    local pri=flap_sys_md==FLAP_MD_PRI
+    local blocked=pri and requested>1 and get(flaps)<.01 and get(slat_1)<.01
+        and (avg>275 or math.max(get(altitude_pilot),get(altitude_copilot),get(altitude_stdby))>20000)
+    local k=requested+8*permit+64*controlBit(blocked)+128*controlBit(pri)
+    detent=controlResult(1,k,blocked and 1 or pri and math.min(requested,permit) or requested)
+    local target=detent<=2 and 0 or FLAP_STGS[detent]
+    if flap_sys_md==FLAP_MD_ALTN or flap_sys_md==FLAP_MD_SEC_LOCK then target=get(flaps)
+    elseif target>get(flaps) then
+        if math.min(get(slat_1),get(slat_2))<.499 then target=get(flaps)
+        elseif target>20 and math.min(get(slat_1),get(slat_2))<.999 then target=math.max(20,get(flaps)) end
+    end
+    set(flap_tgt,target)
+    set(flap_load_relief,controlBit(detent~=requested or slat_sys_md==FLAP_MD_SEC and avg>256 and detent>1))
+    set(hydraulicLoad,pri and math.abs(target-get(flaps))>.01 and .2 or 0)
 end
 
 function GetFlapRate(actual, target)
@@ -397,6 +364,7 @@ function GetFlapRate(actual, target)
 end
 
 function GetFlapCurrent()
+    if flap_sys_md==FLAP_MD_SEC_LOCK then return {get(inbd_flap_L),get(inbd_flap_R)} end
 	local target_l = 0
 	local target_r = 0
 	local actual_l = get(inbd_flap_L)
@@ -440,16 +408,15 @@ function UpdateRudder(value)
 	set(bottom_rudder, value)
 end
 
-function DoLiftDevHavePower(curr_md) 
-	if get(sys_C_press) >= FLAP_MIN_SYS_C_PRESS_PSI or 
-		(curr_md ~= FLAP_MD_SEC_LOCK  and curr_md ~= FLAP_MD_PRI) then
-		return 1
-	end
-	return 0
+function DoLiftDevHavePower(mode)
+    if mode==FLAP_MD_PRI then return controlBit(get(sys_C_press)>=FLAP_MIN_SYS_C_PRESS_PSI) end
+    if mode==FLAP_MD_SEC_LOCK then return 0 end
+    return controlBit(electric() and (mode==FLAP_MD_ALTN or not inhibited()))
 end
 
 function SetSlatPos(tgt, resp)
 	local have_power = DoLiftDevHavePower(slat_sys_md)
+    if slat_sys_md==FLAP_MD_PRI and get(slatIsolated)==1 then have_power=0 end
 	if get(slats_jam_all_out) == 0 and have_power == 1 then
 		set(slat_2, EvenChange(get(slat_2), tgt, resp))
 	else
@@ -463,74 +430,32 @@ function SetSlatPos(tgt, resp)
 end
 
 function UpdateSlats()
-	local hdl_pos = get(flap_handle)
-	local flap_target = get(flap_tgt)
-	local flap_actual = get(flaps)
-	local avg_cas = (get(cas_copilot)+get(cas_pilot))/2
-	local c_tgt = get(slat_1)
-	local t_resp = SLAT_NML_RT
-	local autoslat_is_eng = 0
-
-	if flap_sys_md == FLAP_MD_SEC_LOCK then
-		local index = indexOf(FLAP_HDL_DTTS, hdl_pos, 1)
-		flap_actual = FLAP_STGS[index]
-		flap_target = flap_actual
-	end
-
-	if slat_sys_md == FLAP_MD_PRI then
-		if avg_cas <= get(stall_speed) and flap_actual <= 20 and flap_actual > 0.9 and get(on_ground) == 0 and avg_cas >= 40 then
-			autoslat_last_sec = get(c_time)
-		end
-		if get(c_time) < autoslat_last_sec + AUTOSLAT_HO_SEC then
-			c_tgt = 1
-			autoslat_is_eng = 1
-		end
-		if autoslat_is_eng == 0 then
-			if flap_actual < 1 then
-				c_tgt = 0.5
-				if flap_target < 1 then
-					c_tgt = 0
-				end
-			elseif flap_actual >= 1 and flap_actual <= 20 then
-				c_tgt = 0.5
-			elseif flap_actual > 20 and flap_actual < 25 then
-				c_tgt = 1
-				if flap_target < 25 then
-					c_tgt = 0.5
-				end
-			elseif flap_actual >= 25 then
-				c_tgt = 1
-			end
-		end
-	elseif slat_sys_md ~= FLAP_MD_SEC_LOCK then
-		t_resp = SLAT_ALTN_RT
-		if flap_actual <= 1 then
-			if flap_actual <= 0.01 then
-				if (slat_sys_md == FLAP_MD_SEC) or 
-				(slat_sys_md == FLAP_MD_ALTN and get(flap_altn_re) ~= FLAP_RE_SW_OFF) then
-					c_tgt = 0
-				end
-			else
-				if slat_sys_md == FLAP_MD_ALTN and get(flap_altn_re) ~= FLAP_RE_SW_OFF then
-					c_tgt = 0.5
-				elseif slat_sys_md == FLAP_MD_SEC then
-					if avg_cas > SLAT_SEC_TO_MID_KTS then
-						c_tgt = 0.5
-					else
-						c_tgt = 1
-					end
-				end
-			end
-		elseif slat_sys_md == FLAP_MD_SEC then
-			if flap_actual >= 20 or get(slat_1) > 0.5009 then
-				c_tgt = 1
-			elseif get(slat_1) > 0.001 then
-				c_tgt = 0.5
-			end
-		end
-	end
-	set(slat_tgt, c_tgt)
-	SetSlatPos(c_tgt, t_resp)
+    if slat_sys_md==FLAP_MD_SEC_LOCK then return end
+    local tgt=get(slat_1)
+    local actual=math.max(get(inbd_flap_R),get(inbd_flap_L))
+    local cas=(get(cas_pilot)+get(cas_copilot))*.5
+    local resp=SLAT_ALTN_RT
+    if slat_sys_md==FLAP_MD_ALTN then
+        if get(flap_altn_re)==FLAP_RE_SW_EXT then tgt=math.max(.5,tgt)
+        elseif get(flap_altn_re)==FLAP_RE_SW_RETR and actual<=.01 then tgt=0 end
+    elseif slat_sys_md==FLAP_MD_SEC then
+        if detent==1 and actual<=.01 then tgt=0; secondaryMid=false
+        else
+            if detent>5 then secondaryMid=false end
+            tgt=(secondaryMid or cas>256) and .5 or 1
+        end
+    else
+        resp=SLAT_NML_RT
+        if detent>=2 and detent<=5 and get(on_ground)==0 and cas>=40 and cas<=get(stall_speed) then
+            autoslat_last_sec=get(c_time)
+        end
+        local auto=detent>=2 and detent<=5 and get(on_ground)==0 and get(c_time)<autoslat_last_sec+AUTOSLAT_HO_SEC
+        if detent>5 or actual>20.01 or auto then tgt=1
+        elseif detent>1 or actual>.01 then tgt=.5
+        else tgt=0 end
+    end
+    set(slat_tgt,tgt)
+    SetSlatPos(tgt,resp)
 end
 
 function UpdateFlaps(values)
@@ -600,9 +525,8 @@ function update()
 end
 
 function onAirportLoaded()
-	if (get(ra_pilot) > 100 or get(ra_copilot) > 100) and (get(cas_copilot)+get(cas_pilot)) < 200 then
-		UpdateFlaps({FLAP_STGS[2], FLAP_STGS[2]})
-		set(flap_tgt, 5)
+	if get(flap_handle)>.1 and get(ra_pilot)>100 and get(cas_pilot)<200 then
+		SetFlapTarget()
 		UpdateSlats()
 	end
 	set(slat_mode, slat_sys_md)

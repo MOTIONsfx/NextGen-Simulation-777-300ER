@@ -35,8 +35,8 @@ flt_dir_copilot = globalPropertyi("Strato/777/mcp/flt_dir_copilot")
 vshold_eng = createGlobalPropertyi("Strato/777/mcp/vshold", 0)
 flch_eng = globalPropertyi("Strato/777/mcp/flch")
 alt_hold_eng = createGlobalPropertyi("Strato/777/mcp/althold", 0)
-curr_vert_mode = globalPropertyi("Strato/777/fma/active_vert_mode")
-alt_acq = globalPropertyi("Strato/777/fma/alt_acq")
+curr_vert_mode = globalPropertyi("Strato/777/afds/fma/active_vert_mode")
+alt_acq = globalPropertyi("Strato/777/afds/fma/alt_acq")
 
 mcp_alt_val = globalPropertyf("sim/cockpit/autopilot/altitude")
 
@@ -56,7 +56,7 @@ pitch_tgt = createGlobalPropertyf("Strato/777/autopilot/pitch_tgt_deg", 0)
 ap_pitch_on = createGlobalPropertyi("Strato/777/autopilot/ap_pitch_on", 0)
 
 vs_tgt = globalPropertyf("sim/cockpit2/autopilot/vvi_dial_fpm")
-ap_engaged = globalPropertyi("Strato/777/mcp/ap_on")
+ap_engaged = globalPropertyi("Strato/777/afds/engaged")
 
 -- Sim sensor datarefs
 alt_pilot = globalPropertyf("sim/cockpit2/gauges/indicators/altitude_ft_pilot")
@@ -416,14 +416,21 @@ function updatePitchFltDirCmd(pitch_cmd_deg)
     end
 end
 
+local landPitchMode=globalPropertyf("Strato/777/afds/land/phase")
+local landPitchTarget=globalPropertyf("Strato/777/afds/land/pitch_cmd")
+local gsMode=globalPropertyf("Strato/777/afds/gs")
+local gsTarget=globalPropertyf("Strato/777/afds/target_vs")
+local gsHide=globalPropertyfae("Strato/777/afds/hidden",2)
+local gsFreeze=globalPropertyf("Strato/777/afds/freeze")
+local gsHold=globalPropertyf("Strato/777/afds/hold_pitch")
 function updatePitchFltDir() -- Updates pitch flight directors
-    if ap_pitch_engaged and get(flt_dir_pilot) == 1 then
+    if ap_pitch_engaged and get(landPitchMode)<4 and get(gsHide)~=1 and get(flt_dir_pilot) == 1 then
         set(pitch_fltdir_pilot, 1)
     else
         set(pitch_fltdir_pilot, 0)
     end
 
-    if ap_pitch_engaged and get(flt_dir_copilot) == 1 then
+    if ap_pitch_engaged and get(landPitchMode)<4 and get(gsHide)~=1 and get(flt_dir_copilot) == 1 then
         set(pitch_fltdir_copilot, 1)
     else
         set(pitch_fltdir_copilot, 0)
@@ -440,12 +447,51 @@ function clearPitchMode()
     set(alt_hold_eng, 0)
 end
 
+local vnMode=globalPropertyf("Strato/777/afds/vnav/state")
+local vnRate=globalPropertyf("Strato/777/afds/vnav/fpm")
+local vnTime=globalPropertyf("Strato/777/afds/vnav/stamp")
+local clockVN=globalPropertyf("sim/time/total_running_time_sec")
 function getAutopilotPitchCmd()
     updateVsFpa()
     local auto_level = get(ap_engaged) + get(flt_dir_pilot) + get(flt_dir_copilot)
     if auto_level == 0 then
         clearPitchMode()
+    elseif get(landPitchMode)==4 then
+        clearPitchMode()
+    elseif get(landPitchMode)>=2 then
+        vert_mode=VERT_MODE_FLARE
+        set(alt_hold_eng,0)
+        set(flch_eng,0)
+        set(vshold_eng,0)
+    elseif get(gsMode)==2 then
+        -- G/S is independent of the MCP altitude acquisition logic.
+        if vert_mode~=VERT_MODE_GS then
+            vs_last_ft=(get(vs_pilot_fpm)+get(vs_copilot_fpm))/2
+            vshold_pitch_deg=(get(pitch_pilot)+get(pitch_copilot))/2-getPitchCorrectionAP()
+        end
+        mcp_alt_acq,alt_hold_alt_acq,mcp_alt_tgt_set=false,false,false
+        set(alt_hold_eng,0)
+        set(flch_eng,0)
+        set(vshold_eng,0)
+        vert_mode=VERT_MODE_GS
+    elseif get(vnMode)>=2 and math.abs(get(clockVN)-get(vnTime))<1 then
+        if vert_mode<VERT_MODE_VNAV_SPD then
+            vs_last_ft=(get(vs_pilot_fpm)+get(vs_copilot_fpm))/2
+            vshold_pitch_deg=(get(pitch_pilot)+get(pitch_copilot))/2-getPitchCorrectionAP()
+            set(alt_hold_eng,0)
+            set(flch_eng,0)
+            set(vshold_eng,0)
+        end
+        mcp_alt_acq,alt_hold_alt_acq,mcp_alt_tgt_set=false,false,false
+        vert_mode=6+get(vnMode)
     else
+        if vert_mode==VERT_MODE_GS or vert_mode==VERT_MODE_FLARE or vert_mode>=VERT_MODE_VNAV_SPD then
+            vert_mode=VERT_MODE_OFF
+            if get(alt_hold_eng)+get(flch_eng)+get(vshold_eng)==0 then
+                set(vshold_eng,1)
+                set(vs_tgt,(get(vs_pilot_fpm)+get(vs_copilot_fpm))/2)
+            end
+        end
         updateMode()
     end
     
@@ -456,7 +502,20 @@ function getAutopilotPitchCmd()
     if vert_mode ~= VERT_MODE_OFF then
         set(ap_pitch_on, 1)
         ap_pitch_engaged = true
-        if vert_mode == VERT_MODE_VSHOLD or mcp_alt_acq then
+        if vert_mode==VERT_MODE_FLARE then
+            pitch_cmd_deg=get(landPitchTarget)-getPitchCorrectionAP()
+        elseif vert_mode==VERT_MODE_GS then
+            if get(gsFreeze)==1 then
+                vs_last_ft=(get(vs_pilot_fpm)+get(vs_copilot_fpm))/2
+                vshold_pitch_deg=get(gsHold)-getPitchCorrectionAP()
+            else
+                vshold_pitch_deg=getAutopilotVSHoldCmd(vshold_pitch_deg,get(gsTarget))
+            end
+            pitch_cmd_deg=vshold_pitch_deg
+        elseif vert_mode>=VERT_MODE_VNAV_SPD then
+            vshold_pitch_deg=getAutopilotVSHoldCmd(vshold_pitch_deg,get(vnRate))
+            pitch_cmd_deg=vshold_pitch_deg
+        elseif vert_mode == VERT_MODE_VSHOLD or mcp_alt_acq then
             pitch_cmd_deg = getAutopilotVSHoldCmdFull()
         elseif vert_mode == VERT_MODE_ALTHOLD then
             pitch_cmd_deg = getAutopilotAltHoldCmd()

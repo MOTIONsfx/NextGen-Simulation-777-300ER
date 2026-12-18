@@ -13,6 +13,9 @@ B777DR_fmsR_scratchpad = deferred_dataref("Strato/777/FMC/scratchpad_R", "string
 totalizerInitkgs = 0.0
 totalizerSumkgs = 0.0
 local totalizerInited = false
+local wasJettisoning = false
+B777DR_fuelDumpRate = find_dataref("Strato/777/fuel/rate")
+B777DR_perfFuelLimit = find_dataref("Strato/777/fuel/fmc_min_c")
 simDR_altitude_pilot 		= find_dataref("sim/cockpit2/gauges/indicators/altitude_ft_pilot")
 B777DR_backend_clr = {find_dataref("Strato/777/FMC/FMC_L/clear_msg"), find_dataref("Strato/777/FMC/FMC_R/clear_msg")}
 B777DR_backend_page = {fmsL = find_dataref("Strato/777/FMC/FMC_L/page"), fmsR = find_dataref("Strato/777/FMC/FMC_R/page")}
@@ -491,6 +494,10 @@ end
 --Marauder28
 
 function flight_start()
+    resetApproach()
+    totalizerInited,wasJettisoning=false,false
+    totalizerSumkgs=0
+    B777Route.reset()
 
 	--Ensure that CG location gets updated periodically so that the CG slider repositions automatically as fuel is burned during flight
 	--run_at_interval(inflight_update_CG, 60) commented out for ss777]]
@@ -531,20 +538,38 @@ function doNotifications()
 	if not isError[2] then B777DR_eicas_fmc_messages[1] = 0 end
 end
 
+-- FCOM 11, Fuel Monitoring and PERF INIT. The configured minimum
+-- already contains the margin above the freeze point.
+function syncFuelLimit()
+    local fmc=simConfigData and simConfigData.FMC
+    local limit=fmc and tonumber(fmc.min_fuel_temp)
+    if limit and limit<0 and limit>=-99 then B777DR_perfFuelLimit=limit end
+end
+
 function calcFuel()
+    if fmsModules["data"].fmcFuel.mode=="CALC" and (wasJettisoning or B777DR_fuelDumpRate>0) then return end
 	totalizerSumkgs = totalizerSumkgs + simDR_fuel_flow_kg_sec[0] + simDR_fuel_flow_kg_sec[1]
 end
 
 function fuel()
+    syncFuelLimit()
+    local active=B777DR_fuelDumpRate>0
+    local stopped=simDR_engines_running[0]==0 and simDR_engines_running[1]==0
+    if fmsModules["data"].fmcFuel.mode=="CALC" and (active or wasJettisoning or stopped) then
+        totalizerInitkgs=simDR_total_fuel_kgs
+        totalizerSumkgs=0
+        totalizerInited=not stopped
+        wasJettisoning=active
+        fmsModules["data"].fmcFuel.value=totalizerInitkgs
+        return
+    end
+    wasJettisoning=false
     if fmsModules["data"].fmcFuel.mode == "CALC" then
         if simDR_fuel_flow_kg_sec[0] > 5 or simDR_fuel_flow_kg_sec[1] > 5 then -- if abnormal fuel flow switch to sensed mode
             fmsModules["data"].fmcFuel.mode = "SENSED"
             return
         end
-        if simDR_engines_running[0] == 0 and simDR_engines_running[1] == 0 then -- when engines off show totalizer fuel
-            fmsModules["data"].fmcFuel.value = simDR_total_fuel_kgs
-            return
-        elseif not totalizerInited then -- if engine(s) started initialize totalizer once
+        if not totalizerInited then -- if engine(s) started initialize totalizer once
             totalizerInitkgs = simDR_total_fuel_kgs
 			totalizerSumkgs = 0.0
             totalizerInited = true
@@ -569,7 +594,31 @@ function checkSelWPT(i)
 	end
 end
 
+pressCruise=find_dataref("Strato/777/air/cruise_ft")
+pressElev=find_dataref("Strato/777/air/destination_ft")
+pressValid=find_dataref("Strato/777/air/destination_valid")
+pressRunway=find_dataref("sim/cockpit2/radios/indicators/landing_alt_pilot")
+pressGround=find_dataref("sim/flightmodel/failures/onground_any")
+local pressureDestination
 function after_physics()
+    if clearApproachDrafts then clearApproachDrafts() end
+    local flight=fmsModules and fmsModules.data
+    if flight then
+        local cruise=tonumber(flight.crzalt)
+        pressCruise=cruise and cruise>=1000 and cruise<=43100 and cruise or 0
+        local hasDest=tostring(flight.fltdst or ""):match("^%a%a%a%a$")~=nil
+        if hasDest and pressGround==0 and pressRunway>=-1000 and pressRunway<=14000 then
+            pressElev,pressValid=pressRunway,1
+            pressureDestination=flight.fltdst
+        elseif pressGround==0 or not hasDest or pressureDestination~=flight.fltdst then
+            pressValid=0
+            pressureDestination=nil
+        end
+    else
+        pressValid,pressCruise=0,0
+        pressureDestination=nil
+    end
+    B777Route.update()
 	if debug_fms > 0 then return end
 
 ---@diagnostic disable-next-line: unused-local

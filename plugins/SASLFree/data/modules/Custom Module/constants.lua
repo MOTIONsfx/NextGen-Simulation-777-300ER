@@ -37,6 +37,10 @@ LAT_MODE_HDG_HOLD = 1
 LAT_MODE_HDG_SEL = 2
 LAT_MODE_TRK_HOLD = 3
 LAT_MODE_TRK_SEL = 4
+LAT_MODE_LOC = 5
+VERT_MODE_GS = 6
+LAT_MODE_ROLLOUT = 6
+VERT_MODE_FLARE = 7
 
 --Autothrottle
 AT_MODE_OFF = 0
@@ -46,6 +50,7 @@ AT_MODE_HOLD = 3
 AT_MODE_THR_REF = 4
 AT_MODE_FLC_RETARD = 5
 AT_MODE_FLC_REF = 6
+AT_MODE_GA_THR = 7
 --Autobrake
 ABRK_MD_RTO = -2
 ABRK_MD_OFF = -1
@@ -119,12 +124,12 @@ FLAP_RE_SW_RETR = -1
 FLAP_RE_SW_EXT = 1
 FLAP_RE_SW_OFF = 0
 FLAP_ALTN_EXT_MAX = 20
-SLAT_SEC_TO_MID_KTS = 239 --Above this speed slats will be retracted to 0.5
+SLAT_SEC_TO_MID_KTS = 256 --Above this speed slats will be retracted to 0.5
 AUTOSLAT_HO_SEC = 3 --Autoslats will retract this many seconds after out of stall
 
 FLAP_STGS_DSP = {0, 1, 5, 15, 20, 25, 30}
 FLAP_STGS = {0, 1, 9, 15, 20, 25, 30}
-FLAP_STGS_CMB = {0, 1.5, 9.5, 15.5, 20.5, 26, 31}
+FLAP_STGS_CMB = {0, 0.5, 9.5, 15.5, 20.5, 26, 31}
 FLAP_HDL_DTTS = {0, 0.17, 0.33, 0.5, 0.67, 0.83, 1}
 --Hydraulics:
 HYD_EDP_MIN_N2 = 50
@@ -154,3 +159,7 @@ XPLM_CMD_END = 2
 JOY_PITCH_IDX = 2
 JOY_ROLL_IDX = 3
 JOY_HEADING_IDX = 4
+
+VERT_MODE_VNAV_SPD=8
+VERT_MODE_VNAV_PTH=9
+VERT_MODE_VNAV_ALT=10

@@ -25,7 +25,7 @@ fbw_iasln = globalProperty("Strato/777/fctl/iasln_table")
 ace_fail = globalProperty("Strato/777/failures/fctl/ace")
 pfc_disc = globalPropertyi("Strato/777/fctl/pfc/disc")
 --Autopilot
-ap_engaged = globalPropertyi("Strato/777/mcp/ap_on")
+ap_engaged = globalPropertyi("Strato/777/afds/engaged")
 ap_disc = globalPropertyi("Strato/777/autopilot/disc")
 flt_dir_pilot_pfd = globalPropertyi("Strato/777/pfd/flt_dir_pilot")
 flt_dir_copilot_pfd = globalPropertyi("Strato/777/pfd/flt_dir_copilot")
@@ -471,8 +471,9 @@ function UpdateMode()
 	end
 end
 
+local landDisconnect=globalPropertyf("Strato/777/afds/land/trip")
 function getAPDiscSts() -- Only for normal fbw mode
-	if get(ap_disc_reg) == 1 or get(ap_disc_bar) == 1 then
+	if get(landDisconnect)==1 or get(ap_disc_reg) == 1 or get(ap_disc_bar) == 1 then
 		return 1
 	end
 	if ((get(pitch_trim_A) ~= 0 and get(pitch_trim_B) ~= 0) or 
@@ -527,15 +528,15 @@ function updateMCP()
 end
 
 function updateFltDir()
-	if get(fbw_mode) == 1 then
-		set(flt_dir_pilot_pfd, get(flt_dir_pilot) * (1 - get(ap_engaged)))
-		set(flt_dir_copilot_pfd, get(flt_dir_copilot) * (1 - get(ap_engaged)))
-	else
-		set(flt_dir_pilot_pfd, 0)
-		set(flt_dir_copilot_pfd, 0)
-	end
+    -- The legacy FMS draws a second, oversized FLT DIR legend from
+    -- these flags. The current FMA uses each MCP switch directly.
+    -- Roll and pitch bar commands remain independent.
+    set(flt_dir_pilot_pfd, 0)
+    set(flt_dir_copilot_pfd, 0)
 end
 
+local landYaw=globalPropertyf("Strato/777/afds/land/yaw")
+local landState=globalPropertyf("Strato/777/afds/land/phase")
 function update()
 	ap_roll_set = false
 	ap_pitch_set = false
@@ -574,4 +575,8 @@ function update()
 	if not ap_pitch_set then
 		local ap_pitch_cmd = getAutopilotPitchCmd()
 	end
+    if get(ap_engaged)==1 and get(fbw_mode)==1 and get(landState)>0 then
+        local rud=get(landState)>=3 and 0 or get(pfc_rudder_command)
+        set(pfc_rudder_command,lim(rud+get(landYaw),1,-1))
+    end
 end

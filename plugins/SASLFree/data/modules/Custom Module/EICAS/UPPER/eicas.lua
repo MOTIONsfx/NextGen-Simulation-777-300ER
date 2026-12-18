@@ -20,6 +20,10 @@ throttle_L = globalPropertyfae("sim/cockpit2/engine/actuators/throttle_jet_rev_r
 throttle_R = globalPropertyfae("sim/cockpit2/engine/actuators/throttle_jet_rev_ratio", 2)
 spoiler_handle = globalPropertyf("Strato/777/cockpit/switches/sb_handle")
 stab_trim = globalPropertyf("sim/cockpit2/controls/elevator_trim")
+local afDegrade=globalPropertyf("Strato/777/afds/caution")
+local afUnavailable=globalPropertyf("Strato/777/afds/no_land")
+local afNoTriple=globalPropertyf("Strato/777/afds/land/no_three")
+local afPrior,afTriplePrior=0,0
 ap_disc_bar = globalPropertyi("Strato/777/mcp/ap_disc_bar")
 --Electrical
 battery_pos = globalPropertyiae("Strato/777/cockpit/ovhd/elec/position", 1)
@@ -188,7 +192,7 @@ adv_main = { "PRI FLIGHT COMPUTERS", "HYD PRESS SYS L", "HYD PRESS SYS C", "HYD 
 	"FLIGHT CONTROLS", "FLAP/SLAT CONTROL"} -- Advisories after which to shift to the right
 
 function IsShutDown() 
-	if get(on_ground) == 1 and get(engine_1_n2) < HYD_EDP_MIN_N2 and get(engine_1_n2) < HYD_EDP_MIN_N2 then
+	if get(on_ground) == 1 and get(engine_1_n2) < HYD_EDP_MIN_N2 and get(engine_2_n2) < HYD_EDP_MIN_N2 then
 		return 1
 	end
 	return 0
@@ -218,7 +222,15 @@ function UpdateWindows()
 	end
 end
 
-function UpdateCanc(n_adv, n_warn) --Updating cancel/recall
+local switchStatus=globalPropertyfa("Strato/777/controls/panel_status")
+local lastCancel=0
+function UpdateCanc(n_adv, n_warn)
+    local serial=get(switchStatus,15)
+    if type(serial)=="number" and serial~=lastCancel then
+        lastCancel=serial
+        if n_adv>0 then set(canc,1);advisories_start=1 end
+    end
+    -- --Updating cancel/recall
 	if get(recall) ~= get(recall_past) then
 		if get(recall) == 0 and get(c_time) >= tmp + 1 then
 			if get(canc) == 1 then
@@ -243,70 +255,66 @@ function UpdateCanc(n_adv, n_warn) --Updating cancel/recall
 end
 
 
+-- FCOM 6.30.1-2. The cautions depend on the bus, and the advisories
+-- depend on the breaker, generator or drive, independently of lamp test.
+local powerRoot="Strato/777/electrical/"
+local function event(name) return globalPropertyf(powerRoot..name) end
+local function signals(name) return globalPropertyfa(powerRoot..name) end
+local solved=event("ready")
+local genState,driveState,lowOil=signals("idg"),signals("drive"),signals("drive_low")
+local tieState,backupState=signals("tie"),signals("backup")
+local converterFault,standbyFault=event("converter_fault"),event("standby_fault")
+local groundRelay=event("handling_fault")
+local onBattery=event("battery_standby")
+local hotBus=event("hot_bus")
+local apuShutdown=event("apu_shutdown")
+local apuFault=event("apu_gen_fault")
+local apuSpeed=globalPropertyf("sim/cockpit2/electrical/APU_N1_percent")
+local p5=globalPropertyfa("Strato/777/cockpit/ovhd/elec/position")
+local batteryCurrent=globalPropertyfa("Strato/777/cockpit/elec/battery_amps_indicated")
 function UpdateElec(messages)
-    if get(battery_pos) == 0 then
-        table.insert(messages, tlen(messages) + 1, "ELEC BATTERY OFF")
-	end
-
-	if get(battery) == 1 and get(battery_amps) < 0 then
-        table.insert(messages, tlen(messages) + 1, "MAIN BATTERY DISCH")
-	end
-
-	if get(gen_1) == 0 then
-		table.insert(messages, tlen(messages) + 1, "ELEC GEN OFF L")
-	end
-
-	if get(gen_2) == 0 then
-		table.insert(messages, tlen(messages) + 1, "ELEC GEN OFF R")
-	end
-
-	if get(apu_gen_off) == 1 then
-		table.insert(messages, tlen(messages) + 1, "ELEC GEN OFF APU")
-	end
-
-	if get(gen_1) == 0 then
-		table.insert(messages, tlen(messages) + 1, "ELEC GEN DRIVE L")
-	end
-
-	if get(gen_2) == 0 then
-		table.insert(messages, tlen(messages) + 1, "ELEC GEN DRIVE R")
-	end
-
-	if get(left_bus_tie) < 0.25 then
-		table.insert(messages, tlen(messages) + 1, "ELEC BUS ISLN L")
-	end
-
-	if get(right_bus_tie) < 0.25 then
-		table.insert(messages, tlen(messages) + 1, "ELEC BUS ISLN R")
-	end
-
-	if get(cabin_util) < 0.25 then
-		table.insert(messages, tlen(messages) + 1, "ELEC CABIN/UTIL OFF")
-	end
-
-	if get(pass_seats) < 0.25 then
-		table.insert(messages, tlen(messages) + 1, "ELEC IFE/SEATS OFF")
-	end
-
+    if get(solved)~=1 then return end
+    local function alert(condition,text)
+        if condition then table.insert(messages,text) end
+    end
+    alert(get(left_main_bus_volts)<30,"ELEC AC BUS L")
+    alert(get(right_main_bus_volts)<30,"ELEC AC BUS R")
+    alert(get(p5,1)<.5,"ELEC BATTERY OFF")
+    alert(get(onBattery)==1 or get(batteryCurrent,1)<0 or get(hotBus)<18,"MAIN BATTERY DISCH")
+    alert(get(converterFault)==1,"ELEC BACKUP SYS")
+    alert(get(standbyFault)==1,"ELEC STANDBY SYS")
+    alert(get(groundRelay)==1 and get(on_ground)==1,"ELEC GND HDLG BUS")
+    for i,side in ipairs({"L","R"}) do
+        local engine=get(i==1 and engine_1_n2 or engine_2_n2)>60
+        alert(get(tieState,i)<0,"ELEC BUS ISLN "..side)
+        alert(get(backupState,i)<0 and get(converterFault)==0,"ELEC BACKUP GEN "..side)
+        alert(get(lowOil,i)==1 or (engine and get(driveState,i)<0),"ELEC GEN DRIVE "..side)
+        alert(get(genState,i)~=1 and (engine or get(on_ground)==0),"ELEC GEN OFF "..side)
+    end
+    alert(get(apuShutdown)==1,"APU SHUTDOWN")
+    alert(get(apuShutdown)==0 and get(apuSpeed)>=95 and (get(p5,4)<.5 or get(apuFault)==1),"ELEC GEN OFF APU")
+    alert(get(p5,12)<.5,"ELEC CABIN/UTIL OFF")
+    alert(get(p5,11)<.5,"ELEC IFE/SEATS OFF")
 end
 
+local pfcsCenter=globalPropertyi("Strato/777/hydraulics/flight_control_pressure")
 function UpdatePress(messages) --Update pressure advisories
 	eicas_nest = 0
 	if get(pressure_L) < 1200 and get(pressure_C) < 1200 and get(pressure_R) < 1200 then
 		table.insert(messages, tlen(messages) + 1, "HYD PRESS SYS L+C+R")
-		table.insert(messages, tlen(messages) + 1, "FLIGHT CONTROLS")
+		if get(pfcsCenter)<1200 then table.insert(messages, "FLIGHT CONTROLS") end
 		eicas_nest = 1
 	elseif get(pressure_L) >= 1200 and get(pressure_C) < 1200 and get(pressure_R) < 1200 then
 		table.insert(messages, tlen(messages) + 1, "HYD PRESS SYS R+C")
-		table.insert(messages, tlen(messages) + 1, "FLIGHT CONTROLS")
+		if get(pfcsCenter)<1200 then table.insert(messages, "FLIGHT CONTROLS") end
 		eicas_nest = 1
 	elseif get(pressure_L) < 1200 and get(pressure_C) >= 1200 and get(pressure_R) < 1200 then
 		table.insert(messages, tlen(messages) + 1, "HYD PRESS SYS L+R")
-		table.insert(messages, tlen(messages) + 1, "FLIGHT CONTROLS")
+		if get(pfcsCenter)<1200 then table.insert(messages, "FLIGHT CONTROLS") end
 		eicas_nest = 1
 	elseif get(pressure_L) < 1200 and get(pressure_C) < 1200 and get(pressure_R) >= 1200 then
 		table.insert(messages, tlen(messages) + 1, "HYD PRESS SYS L+C")
-		table.insert(messages, tlen(messages) + 1, "FLIGHT CONTROLS")
+		if get(pfcsCenter)<1200 then table.insert(messages, "FLIGHT CONTROLS") end
 		eicas_nest = 1
 	elseif get(pressure_L) < 1200 and get(pressure_C) >= 1200 and get(pressure_R) >= 1200 then
 		table.insert(messages, tlen(messages) + 1, "HYD PRESS SYS L")
@@ -317,61 +325,47 @@ function UpdatePress(messages) --Update pressure advisories
 	end
 end
 
+-- FCOM 12.30.1-3. Keep sensor faults independent of annunciator test.
+local pumpSelection=globalPropertyfa("Strato/777/cockpit/ovhd/fuel/position")
+local fuelCaution={["FUEL AUTO JETTISON"]=true,["FUEL JETTISON SYS"]=true,
+    ["FUEL PRESS ENG L"]=true,["FUEL PRESS ENG R"]=true,["FUEL QTY LOW"]=true}
+local fuelSolved=globalPropertyf("Strato/777/fuel/ready")
+local fuelData={}
+for _,name in ipairs({"quantity","invalid_qty","invalid_temp","valve_state","low_main","suction","low","sensor","inhibit"}) do
+    fuelData[name]=globalPropertyfa("Strato/777/fuel/"..name)
+end
+for _,name in ipairs({"invalid_freeze","pointer","balanced","imbalance","armed","remain","manual",
+    "in_center","low_center","scavenge_alert","auto_fault","sys_fault","main_fault"}) do
+    fuelData[name]=globalPropertyf("Strato/777/fuel/"..name)
+end
+fuelData.temp=globalPropertyf("Strato/777/cockpit/fuel/temp")
+fuelData.min=globalPropertyf("Strato/777/cockpit/fuel/min_temp")
 function UpdateFuel(messages)
-    if get(before_mix_left) == 0 and get(before_mix_right) == 0 then
-        table.insert(messages, tlen(messages) + 1, "FUEL PRESS ENG L+R")
-	else
-		if get(before_mix_left) == 0 then
-			table.insert(messages, tlen(messages) + 1, "FUEL PRESS ENG L")
-		end
-		if get(before_mix_right) == 0 then
-			table.insert(messages, tlen(messages) + 1, "FUEL PRESS ENG R")
-		end
-	end
-
-	if get(left_fuel_quantity) < 4500 or get(right_fuel_quantity) < 4500 then --
-        table.insert(messages, tlen(messages) + 1, "FUEL QTY LOW")
-	end
-
-	local imbalance = math.abs(get(left_fuel_quantity) - get(right_fuel_quantity))
-
-	if imbalance > 1135 then
-		table.insert(messages, tlen(messages) + 1, "FUEL IMBALANCE")
-	end
-
-	if get(fuel_pump_ctr_left_powered) == 0 and get(fuel_pump_ctr_right_powered) == 0 and get(center_fuel_quantity) > 1500 then
-		table.insert(messages, tlen(messages) + 1, "FUEL IN CENTER")
-	end
-
-	if (get(fuel_pump_ctr_left_powered) == 1 or get(fuel_pump_ctr_right_powered) == 1) and get(center_fuel_quantity) <= 1500 then
-		table.insert(messages, tlen(messages) + 1, "FUEL LOW CENTER")
-	end
-
-
-	if get(fuel_pump_ctr_left_powered) == 0 and get(center_fuel_quantity) > 1500 then
-		table.insert(messages, tlen(messages) + 1, "FUEL PUMP CENTER L")
-	end
-
-	if get(fuel_pump_ctr_right_powered) == 0 and get(center_fuel_quantity) > 1500 then
-		table.insert(messages, tlen(messages) + 1, "FUEL PUMP CENTER R")
-	end
-
-	if get(fuel_pump_left_fwd_powered) == 0 then
-		table.insert(messages, tlen(messages) + 1, "FUEL PUMP L FWD")
-	end
-
-	if get(fuel_pump_left_aft_powered) == 0 then
-		table.insert(messages, tlen(messages) + 1, "FUEL PUMP L AFT")
-	end
-
-	if get(fuel_pump_right_fwd_powered) == 0 then
-		table.insert(messages, tlen(messages) + 1, "FUEL PUMP R FWD")
-	end
-
-	if get(fuel_pump_right_aft_powered) == 0 then
-		table.insert(messages, tlen(messages) + 1, "FUEL PUMP R AFT")
-	end
-
+    if get(fuelSolved)~=1 then return end
+    local f=fuelData
+    local function alert(b,s) if b then table.insert(messages,s) end end
+    alert(get(f.auto_fault)==1,"FUEL AUTO JETTISON")
+    alert(get(f.sys_fault)==1,"FUEL JETTISON SYS")
+    alert(get(f.low_main,1)+get(f.low_main,2)>0,"FUEL QTY LOW")
+    local left,right=get(f.suction,1)==1,get(f.suction,2)==1
+    if left and right then alert(true,"FUEL PRESS ENG L+R")
+    else alert(left,"FUEL PRESS ENG L") alert(right,"FUEL PRESS ENG R") end
+    alert(get(f.imbalance)==1,"FUEL IMBALANCE")
+    alert(get(f.in_center)==1,"FUEL IN CENTER")
+    alert(get(f.low_center)==1,"FUEL LOW CENTER")
+    alert(get(f.main_fault)==1,"FUEL JETTISON MAIN")
+    for i,side in ipairs({"L","R"}) do
+        alert(get(f.valve_state,i)<0,"FUEL CROSSFEED "..(i==1 and "FWD" or "AFT"))
+        alert(get(f.valve_state,i+2)<0,"FUEL JETT NOZZLE "..side)
+    end
+    for i,label in ipairs({"L FWD","L AFT","CENTER L","CENTER R","R AFT","R FWD"}) do
+        local ctr=i==3 or i==4
+        local show=not ctr or (get(pumpSelection,i)>.5 and get(f.inhibit,i-2)==0)
+        alert(show and get(f.low,i)==1 and get(f.sensor,i)~=3,"FUEL PUMP "..label)
+    end
+    alert(get(f.scavenge_alert)==1,"FUEL SCAVENGE SYS")
+    alert(get(f.invalid_temp,1)==0 and get(f.invalid_freeze)==0 and get(f.temp)<=get(f.min),"FUEL TEMP LOW")
+    alert(get(f.valve_state,9)<0,"FUEL VALVE APU")
 end
 
 function checkGearDoors()
@@ -410,30 +404,23 @@ function CheckOvht(pump_type, messages) --Returns the second line of the overhea
 	end
 end
 
+-- AMM 29-30-00-004. Do not infer simultaneous failures from a single
+-- system pressure or alert on an idle AUTO pump.
+local pumpIndications = {
+    globalPropertyia("Strato/777/hydraulics/pump/primary/indication"),
+    globalPropertyia("Strato/777/hydraulics/pump/demand/indication")
+}
 function CheckFail(pump_type, messages)
-	names = {"L", "C1", "C2", "R"}
-	for i=1,4 do
-		local s = i
-		if i > 2 then
-			s = i - 1
-		end
-		local pump_fail = globalPropertyiae("Strato/777/hydraulics/pump/primary/fail", i)
-		local pump_state = globalPropertyiae("Strato/777/hydraulics/pump/primary/state", i)
-		local hyd_press = globalPropertyiae("Strato/777/hydraulics/press", s)
-		if pump_type == 2 then --1 = primary, 2 = demand
-			pump_fail = globalPropertyiae("Strato/777/hydraulics/pump/demand/fail", i)
-			pump_state = globalPropertyiae("Strato/777/hydraulics/pump/demand/state", i)
-		end
-		if (get(pump_fail) == 1 and get(pump_state) > 0) or (get(hyd_press) > 1200 and get(hyd_press) < 1800) then
-			msg = ""
-			if pump_type == 1 then
-				msg = "HYD PRESS PRI " .. names[i]
-			else
-				msg = "HYD PRESS DEM " .. names[i]
-			end
-			table.insert(messages, tlen(messages) + 1, msg)
-		end
-	end
+    local group = pump_type == 1 and "PRI " or "DEM "
+    for i, name in ipairs({"L", "C1", "C2", "R"}) do
+        local sys = GetSysIdx(i)
+        local pressure = globalPropertyiae("Strato/777/hydraulics/press", sys)
+        local belowIdle = pump_type == 1 and ((i == 1 and get(engine_1_n2) < HYD_EDP_MIN_N2)
+            or (i == 4 and get(engine_2_n2) < HYD_EDP_MIN_N2))
+        if get(pumpIndications[pump_type], i) == -1 and get(pressure) >= 1200 and not belowIdle then
+            table.insert(messages, "HYD PRESS " .. group .. name)
+        end
+    end
 end
 
 function UpdateWindowAdvisory(messages)
@@ -442,18 +429,26 @@ function UpdateWindowAdvisory(messages)
 	UpdateAdvisorySide(messages, "WINDOW FLT DECK L", "WINDOW FLT DECK R", "WINDOWS", pos_w_l, pos_w_r)
 end
 
-function UpdateAutoThrAdvisory(messages)
-	local pos_sw_l = get(autothr_arm_l)
-	local pos_sw_r = get(autothr_arm_r)
-	if pos_sw_l == 0 and pos_sw_r == 1 then
-		table.insert(messages, tlen(messages) + 1, "AUTOTHROTTLE DISC L")
-	elseif pos_sw_l == 1 and pos_sw_r == 0 then
-		table.insert(messages, tlen(messages) + 1, "AUTOTHROTTLE DISC R")
-	elseif pos_sw_l == 0 and pos_sw_r == 0 then
-		table.insert(messages, tlen(messages) + 1, "AUTOTHROTTLE DISC")
-	end
+local atDisconnect = globalPropertyi("Strato/777/autothr/disconnect")
+local atFailure = globalPropertyi("sim/operation/failures/rel_servo_thro")
+local previousAtDisconnect = false
+
+function UpdateAutoThrCaution(messages)
+    if get(atDisconnect) == 1 then table.insert(messages, "AUTOTHROTTLE DISC") end
 end
 
+function UpdateAutoThrAdvisory(messages)
+    local failed = get(atFailure) == 6
+    if get(autothr_arm_l) == 0 or failed then table.insert(messages, "AUTOTHROTTLE L") end
+    if get(autothr_arm_r) == 0 or failed then table.insert(messages, "AUTOTHROTTLE R") end
+end
+
+function AutoThrottleChanged()
+    local caution = get(atDisconnect) == 1
+    local changed = caution ~= previousAtDisconnect
+    previousAtDisconnect = caution
+    return changed, caution and changed
+end
 function UpdateEntryDoorAdvisory(messages)
 	for i=1,5 do
 		if get(pax_drs_l_anim, i) > EICAS_DOOR_THRESH then
@@ -785,7 +780,19 @@ function UpdateFlaps() --this is for updating flap position on eicas
 	end
 end
 
+include("EICAS/UPPER/pressurization.lua")
+include("EICAS/UPPER/ice.lua")
+local controlTest=globalPropertyf("Strato/777/controls/fire_test_result")
+local controlPos=globalPropertyfa("Strato/777/controls/position")
+local smoke=globalPropertyfa("Strato/777/controls/cargo_alarm")
+local shutoffs=globalPropertyia("Strato/777/hydraulics/flight_control_closed")
 function UpdateEicasWarnings(messages, conf_warn)
+    if get(smoke,1)==1 then table.insert(messages,"FIRE CARGO FWD") end
+    if get(smoke,2)==1 then table.insert(messages,"FIRE CARGO AFT") end
+    local stage=get(controlTest)
+    if stage>0 then table.insert(messages,({"FIRE TEST IN PROG","FIRE TEST PASS","FIRE TEST FAIL"})[stage]) end
+    if get(controlPos,186)==1 or get(controlPos,187)==1 then table.insert(messages,"EVACUATION") end
+    PressureMessages(messages,2)
 	local ths_min_val_conv = THS_greenband_min_val * (2/15)-1
 	local ths_max_val_conv = THS_greenband_max_val * (2/15)-1
 	local avg_cas = (get(cas_pilot) + get(cas_copilot)) / 2
@@ -836,7 +843,7 @@ function UpdateEicasWarnings(messages, conf_warn)
 	for k in pairs(conf_warn) do
 		table.insert(messages, tlen(messages) + 1, conf_warn[k])
 	end
-	if avg_ra < 800 and get(throttle_pos) < 0.05 and gear_dn == false then
+	if avg_ra < 800 and get(throttle_pos) < 0.05 and gear_dn == false and get(controlPos,62)~=1 then
 		table.insert(messages, tlen(messages) + 1, "CONFIG GEAR")
 	end
 	if IsShutDown() == 0 then
@@ -852,16 +859,102 @@ function UpdateEicasWarnings(messages, conf_warn)
 	return conf_warn
 end
 
+-- FCOM 13.30.1-2. Use individual advisories. Combined quantity
+-- cautions require the optional AIMS BP2005 configuration.
+local quantityStatus = globalPropertyia("Strato/777/hydraulics/qty_status")
+local ratDeployed=globalPropertyi("Strato/777/hydraulics/rat/unlocked")
+local reserveAdvisory=globalPropertyi("Strato/777/hydraulics/reserve_alert")
+local tempPri=globalPropertyia("Strato/777/hydraulics/pump/primary/temperature_fault")
+local tempDem=globalPropertyia("Strato/777/hydraulics/pump/demand/temperature_fault")
+local function quantityAdvisories(messages)
+    if get(ratDeployed)==1 then table.insert(messages,"RAT UNLOCKED") end
+    if get(reserveAdvisory)==1 then table.insert(messages,"RESERVE BRAKES/STRG") end
+    for i,name in ipairs({"L","C1","C2","R"}) do
+        if get(tempPri,i)==1 then table.insert(messages,"HYD TEMP IND PRI "..name) end
+        if get(tempDem,i)==1 then table.insert(messages,"HYD TEMP IND DEM "..name) end
+    end
+    for i, name in ipairs({"L", "C", "R"}) do
+        if get(quantityStatus, i) == 1 then table.insert(messages, "HYD QTY LOW " .. name) end
+    end
+end
+
+-- FCOM 2.50. Passenger configuration. Keep an active leak above
+-- advisories and change it to a retained loss only after cooling.
+local airPage={}
+for _,key in ipairs({"isolation_valves_sw_pos","isolation_valves_status","isln_failed","bleed_alert",
+    "leak","loss","pack_fault","pack_standby","pack_trim_sw_pos","trim_fault","pack_valves_status"}) do
+    airPage[key]=globalPropertyfa("Strato/777/air/"..key)
+end
+airPage.ready=globalPropertyf("Strato/777/air/ready")
+airPage.recirc=globalPropertyfa("Strato/777/air/recirc_select")
+airPage.apuPack=globalPropertyf("Strato/777/air/apu_state")
+airPage.inhibit=globalPropertyf("Strato/777/air/airflow_inhibit")
+local function airAlerts(messages,cautions)
+    local a=airPage
+    if get(a.ready)~=1 then return end
+    local function add(s) table.insert(messages,tlen(messages)+1,s) end
+    local function down(i)
+        return get(a.pack_fault,i)==1 or get(a.pack_trim_sw_pos,i==1 and 1 or 4)==0 or
+            (get(a.inhibit)==0 and get(a.pack_valves_status,i)==0 and get(a.pack_standby,i)==0)
+    end
+    local both=down(1) and down(2)
+    if cautions then
+        for i,loc in ipairs({"L","BODY","R","STRUT L","STRUT R"}) do
+            if get(a.leak,i)==1 then add("BLEED LEAK "..loc) end
+        end
+        if both then add("PACK L+R") end
+        return
+    end
+    if get(a.loss,2)==1 and get(a.leak,2)==0 then add("BLEED LOSS BODY") end
+    for i,side in ipairs({"L","R"}) do
+        local wing=2*i-1
+        if get(a.loss,wing)==1 and get(a.leak,wing)==0 then add("BLEED LOSS WING "..side) end
+        if get(a.bleed_alert,i)==1 or (get(a.loss,i+3)==1 and get(a.leak,i+3)==0) then
+            add("BLEED OFF ENG "..side)
+        end
+        if not both and down(i) and not (i==2 and get(a.apuPack)==2) then add("PACK "..side) end
+        if get(a.pack_standby,i)==1 then add("PACK MODE "..side) end
+        if get(a.trim_fault,i)==1 or get(a.pack_trim_sw_pos,i+1)==0 then add("TRIM AIR "..side) end
+    end
+    if get(a.bleed_alert,3)==1 then add("BLEED OFF APU") end
+    for i,side in ipairs({"L","C","R"}) do
+        if get(a.isln_failed,i)==1 or get(a.isolation_valves_sw_pos,i)==0 then
+            local position=get(a.isolation_valves_status,i)==1 and "OPEN " or "CLOSED "
+            add("BLEED ISLN "..position..side)
+        end
+    end
+end
+
+local autoOff=globalPropertyf("Strato/777/engines/auto_off")
+local startFault=globalPropertyfa("Strato/777/engines/start_fault")
+local startPrior=0
+local skidFault=globalPropertyi("Strato/777/failures/gear/normal_antiskid")
+local brakeMode=globalPropertyi("Strato/777/gear/shuttle_valve")
 function UpdateEicasAdvisory(messages)
+    if get(switchStatus,2)==1 then table.insert(messages,"BOTTLE DISCH CARGO") end
+    if get(switchStatus,13)==1 then table.insert(messages,"GND PROX SYS") end
+    for j=1,6 do
+        if get(shutoffs,j)==1 then table.insert(messages,"FLT CONTROL VALVE");break end
+    end
+    if get(skidFault)==1 and get(brakeMode)==3 then table.insert(messages,"ANTISKID") end
+    if get(autoOff)==1 then table.insert(messages,"ENG AUTOSTART OFF") end
+    if get(startFault,1)==1 then table.insert(messages,"ENG AUTOSTART L") end
+    if get(startFault,2)==1 then table.insert(messages,"ENG AUTOSTART R") end
+    PressureMessages(messages,1)
+    IceMessages(messages,true)
+    airAlerts(messages,true)
 	local avg_cas = (get(cas_pilot) + get(cas_copilot)) / 2
 	local avg_ra = (get(ra_pilot) + get(ra_copilot)) / 2
 	local nest_strg = ""
 	--Update cautions
+	UpdateAutoThrCaution(messages)
 	UpdateAutoThrAdvisory(messages)
 	if get(alt_alert) == 1 then
 		table.insert(messages, tlen(messages) + 1, "ALTITUDE ALERT")
 	end
-	if get(ap_disc_bar) == 1 then
+	if get(afDegrade)==1 then table.insert(messages,"AUTOPILOT") end
+	if get(afNoTriple)==2 then table.insert(messages,"NO LAND 3") end
+	if get(ap_disc_bar) == 1 or get(afUnavailable)==2 then
 		table.insert(messages, tlen(messages) + 1, "NO AUTOLAND")
 	end
 	if get(fbw_mode) == 2 then
@@ -894,7 +987,13 @@ function UpdateEicasAdvisory(messages)
 	UpdateEntryDoorAdvisory(messages)
 	UpdateCargoDoorAdvisory(messages)
 	UpdatePress(messages)
+	quantityAdvisories(messages)
 	UpdateFuel(messages)
+    PressureMessages(messages,0)
+    IceMessages(messages,false)
+    if get(afNoTriple)==1 then table.insert(messages,"NO LAND 3") end
+    if get(afUnavailable)==1 and get(ap_disc_bar)~=1 then table.insert(messages,"NO AUTOLAND") end
+    airAlerts(messages,false)
 
 	if get(spoiler_handle) > 0 then
 		if avg_ra > 15 and (avg_ra < 800 or get(flap_handle) >= 0.5 or get(throttle_pos) > 0.1) then
@@ -939,6 +1038,14 @@ end
 
 function UpdateMemo(messages, msg_avail)
 	local c_avail = msg_avail
+    if c_avail>0 and get(airPage.ready)==1 and (get(airPage.recirc,1)==0 or get(airPage.recirc,2)==0) then
+        table.insert(messages,1,"RECIRC FANS OFF")
+        c_avail=c_avail-1
+    end
+    if get(solved)==1 and get(apuShutdown)==0 and get(apuSpeed)>=95 and c_avail>0 then
+        table.insert(messages,1,"APU RUNNING")
+        c_avail=c_avail-1
+    end
 	if get(park_brake_valve) ~= park_brake_past then
 		if not park_brake_time_set then
 			park_brake_time = get(c_time)
@@ -994,6 +1101,26 @@ function UpdateMemo(messages, msg_avail)
 	end
 end
 
+local highLiftAmber={}
+local function advisoryOnly(message)
+    if message=="FLT CONTROL VALVE" or message=="BOTTLE DISCH CARGO" or message=="GND PROX SYS" then return true end
+    if message=="BRAKE TEMP" or message=="TIRE PRESS" or message=="ANTISKID" or message=="ENG AUTOSTART OFF" or (message=="NO LAND 3" and get(afNoTriple)==1) or (message=="NO AUTOLAND" and get(afUnavailable)==1 and get(ap_disc_bar)~=1) or IceAdvisory(message) or message=="LANDING ALTITUDE" or message:match("^OUTFLOW VALVE ") or
+                (message:match("^BLEED ") and not message:match("^BLEED LEAK ")) or
+                (message:match("^PACK ") and message~="PACK L+R") or message:match("^TRIM AIR ") or
+                (message:match("^FUEL ") and not fuelCaution[message]) or (message:match("^ELEC ") and not message:match("^ELEC AC BUS ")) or message=="MAIN BATTERY DISCH" or message=="APU SHUTDOWN"
+                or message == "AUTOTHROTTLE L" or message == "AUTOTHROTTLE R"
+                or message=="RAT UNLOCKED" or message=="RESERVE BRAKES/STRG" or message:match("^HYD TEMP IND ")
+                or message:match("^HYD QTY LOW ") or message:match("^HYD OVERHEAT ")
+                or message:match("^HYD PRESS PRI ") or message:match("^HYD PRESS DEM ") then return true end
+    return false
+end
+local function countCautions(messages)
+    local count=0
+    for _,message in ipairs(messages) do
+        if not advisoryOnly(message) then count=count+1 end
+    end
+    return count
+end
 function DisplayMessages(messages, offset, color, step, start_p, end_p)
 	if end_p >= start_p then
 		local idxmin = 100000
@@ -1009,7 +1136,7 @@ function DisplayMessages(messages, offset, color, step, start_p, end_p)
 			if curr_idx > idxmin then
 				curr_msg = " "..curr_msg
 			end
-			drawText(font, 830, offset - step * (i - 1), curr_msg, 50, false, false, TEXT_ALIGN_LEFT, color)
+			drawText(font, 830, offset - step * (i - 1), curr_msg, 50, false, false, TEXT_ALIGN_LEFT, (highLiftAmber[messages[curr_idx]] or messages[curr_idx]:match("^FUEL ") or messages[curr_idx]:match("^ELEC ") or messages[curr_idx]=="MAIN BATTERY DISCH" or messages[curr_idx]=="APU SHUTDOWN" or messages[curr_idx]=="RAT UNLOCKED" or messages[curr_idx]=="RESERVE BRAKES/STRG" or messages[curr_idx]:match("^HYD ")) and CL_AMBER or color)
 		end
 	end
 end
@@ -1032,7 +1159,73 @@ function UpdateCautionLights(n_advisories, n_warnings)
 	n_adv_last = n_advisories
 end
 
+local elecReady=globalPropertyf("Strato/777/electrical/ready")
+local instrumentBus=globalPropertyfa("Strato/777/electrical/instruments")
+local pounds=globalPropertyf("Strato/777/lbs_kgs")
+local faceColor={0,0,0}
+local function drawFuelData(expand,center)
+    local f=fuelData
+    local lb=get(pounds)==1
+    local k=lb and .00220462262185 or .001
+    local function text(x,y,s,size,c,align)
+        drawText(font,x,y,s,size,false,false,align or TEXT_ALIGN_CENTER,c or CL_WHITE)
+    end
+    -- The baked FUEL QTY, TOTAL and TEMP artwork is replaced only here.
+    sasl.gl.drawRectangle(863,0,498,219,faceColor)
+    local valid=get(f.invalid_qty,1)+get(f.invalid_qty,2)+get(f.invalid_qty,3)==0
+    local cyan={.27,.84,1}
+    if expand or not valid or get(f.balanced)==1 or get(f.low_center)==1 then
+        text(1118,177,get(f.balanced)==1 and "FUEL BALANCED" or "FUEL QTY",34,get(f.balanced)==1 and CL_WHITE or cyan)
+        for i,x in ipairs({945,1118,1290}) do
+            local warn=i==2 and (center or get(f.low_center)==1) or i~=2 and get(f.low_main,i==1 and 1 or 2)==1
+            if get(f.invalid_qty,i)==0 then text(x,126,string.format("%.1f",get(f.quantity,i)*k),43,warn and CL_AMBER or CL_WHITE) end
+        end
+        local ptr=get(f.pointer)
+        if ptr~=0 then
+            local x=1118+ptr*84
+            sasl.gl.drawTriangle(x+ptr*13,143,x-ptr*9,155,x-ptr*9,131,get(f.imbalance)==1 and CL_AMBER or CL_WHITE)
+        end
+    end
+    text(881,71,"TOTAL FUEL",36,cyan,TEXT_ALIGN_LEFT)
+    if valid then text(1168,69,string.format("%.1f",(get(f.quantity,1)+get(f.quantity,2)+get(f.quantity,3))*k),45) end
+    text(1304,86,lb and "LBS X" or "KGS X",29,cyan)
+    text(1304,53,"1000",29,cyan)
+    if get(f.armed)==1 then
+        text(881,14,"TO REMAIN",36,cyan,TEXT_ALIGN_LEFT)
+        text(1168,14,string.format("%.1f",get(f.remain)*k),45)
+        text(1304,14,get(f.manual)==1 and "MAN" or "MLW",34,cyan)
+    else
+        text(1030,14,"TEMP",36,cyan)
+        if get(f.invalid_temp,1)==0 then
+            local t=get(f.temp)
+            text(1168,14,string.format("%+.0f C",t),41,(t>=55 or (get(f.invalid_freeze)==0 and t<=get(f.min))) and CL_AMBER or CL_WHITE)
+        end
+    end
+end
+
+local apuPackMode=globalPropertyf("Strato/777/air/apu_state")
+local ratingIndex=globalPropertyf("Strato/777/engines/rating_mode")
+local reverse=globalPropertyfa("sim/flightmodel2/engines/thrust_reverser_deploy_ratio")
+function DrawUpperData(msgs)
+    local mode=({"TO","CLB","CLB","GA"})[get(ratingIndex)]
+    if mode=="TO" and get(apuPackMode)==2 then mode="A-TO" end
+    if mode and get(reverse,1)==0 and get(reverse,2)==0 then
+        drawText(font,352,1224,mode,44,false,false,TEXT_ALIGN_CENTER,CL_GREEN)
+    end
+    DrawPressure()
+    DrawIce()
+end
 function draw()
+    -- Upper center DU is on the captain's instrument bus, including standby.
+    if get(elecReady)==1 and get(instrumentBus,1)<18 then
+        sasl.gl.drawRectangle(0,0,1365,1365,{0,0,0})
+        return
+    end
+    if get(fuelSolved)==1 then
+        local f=fuelData
+        drawFuelData(get(f.armed)==1 or get(f.imbalance)==1 or get(f.in_center)==1
+            or get(f.low_main,1)==1 or get(f.low_main,2)==1 or get(f.pointer)~=0,get(f.in_center)==1)
+    end
 	UpdateWindows()
 	local offset = 1275
 	local n_dsp = 0
@@ -1043,11 +1236,34 @@ function draw()
 	local advisories = {}
 	local memo = {}
 
-	if get(bus_volts) > 0 then
+	if get(elecReady)==1 or get(bus_volts)>0 then
 		UpdateGearPos()
 		UpdateFlaps()
 		conf_warns_past = UpdateEicasWarnings(warnings, conf_warns_past)
-		if get(c_time) >= tmp1 + 1 then
+		local changed,newCaution=false,false
+        local pChanged,pCaution=PressureChanged()
+        changed,newCaution=changed or pChanged,newCaution or pCaution
+        local iChanged,iCaution=IceChanged()
+        changed,newCaution=changed or iChanged,newCaution or iCaution
+        local atChanged,atCaution=AutoThrottleChanged()
+        changed,newCaution=changed or atChanged,newCaution or atCaution
+        local currentStart=get(startFault,1)+2*get(startFault,2)+4*get(autoOff)
+        changed=changed or startPrior~=currentStart
+        newCaution=newCaution or (currentStart%2==1 and startPrior%2==0)
+            or (currentStart%4>=2 and startPrior%4<2)
+        startPrior=currentStart
+        local afNow=get(afDegrade)+2*get(afUnavailable)
+        changed=changed or afNow~=afPrior
+        newCaution=newCaution or (afNow%2==1 and afPrior%2==0) or (afNow>=4 and afPrior<4)
+        changed=changed or get(afNoTriple)~=afTriplePrior
+        newCaution=newCaution or (get(afNoTriple)==2 and afTriplePrior~=2)
+        afPrior,afTriplePrior=afNow,get(afNoTriple)
+        if newCaution then
+            set(canc,0)
+            set(lt_caut_cap,1)
+            set(lt_caut_fo,1)
+        end
+        if changed or get(c_time) >= tmp1 + 1 then
 			UpdateEicasAdvisory(advisories)
 			advisories_past = advisories
 		end
@@ -1055,7 +1271,8 @@ function draw()
 		n_advisories = tlen(advisories_past)
 		n_dsp = n_advisories + n_warnings
 
-		UpdateCautionLights(n_advisories, n_warnings)
+		DrawUpperData(advisories_past)
+        UpdateCautionLights(countCautions(advisories_past), n_warnings)
 
 		UpdateMemo(memo, 11 - n_dsp)
 		UpdateCanc(n_advisories, n_warnings)

@@ -33,13 +33,18 @@ demand_c2 = globalPropertyiae("Strato/777/hydraulics/pump/demand/state", 2)
 n1_errtotal_eng1 = 0
 n1_errlast_eng1 = 0
 
+local servo=globalPropertyi("Strato/777/fma/at_servo")
+local lever=globalPropertyfa("sim/cockpit2/engine/actuators/throttle_jet_rev_ratio")
+local iceIdle=globalPropertyfa("Strato/777/air/ice/approach_idle")
+local function drive(i,manual,reverse,output)
+    local active=get(servo)
+    local commanded=get(manual)
+    if (active==3 or active==i) and get(reverse)==0 then commanded=get(lever,i) end
+    local idle=get(on_ground)==0 and (get(flaps)>=25 or get(iceIdle,i)==1) and .1 or 0
+    local target=idle+commanded*(1-idle-.55*get(reverse))
+    set(output,get(output)+(target-get(output))*(1-math.exp(-.4*math.max(0,get(f_time)))))
+end
 function update()
-    local idle = 0
-    if get(on_ground) == 0 and Round(get(flaps), 2) >= 25 or (Round(get(flaps), 2) > 0 and get(demand_c1) * get(demand_c2) == 0) then
-        idle = 0.1
-    end
-    local tgt_engn_1 = idle + get(engn_1_throttle) * (1 - idle - 0.55 * get(L_reverser_deployed))
-    local tgt_engn_2 = idle + get(engn_2_throttle) * (1 - idle - 0.55 * get(R_reverser_deployed))
-    set(engn_1_throttle_act, get(engn_1_throttle_act) + (tgt_engn_1 - get(engn_1_throttle_act)) * get(f_time) * 0.4)
-    set(engn_2_throttle_act, get(engn_2_throttle_act) + (tgt_engn_2 - get(engn_2_throttle_act)) * get(f_time) * 0.4)
+    drive(1,engn_1_throttle,L_reverser_deployed,engn_1_throttle_act)
+    drive(2,engn_2_throttle,R_reverser_deployed,engn_2_throttle_act)
 end

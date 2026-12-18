@@ -140,7 +140,7 @@ fmsPages["TAKEOFF"].getPage=function(self,pgNo,fmsID)
       "                        ",
       "**                   ---",
       "                        ",
-      "                     ---",
+      (apuPackState==1 or apuPackState==2) and "A-TO                 ---" or "TO                   ---",
       "                        ",
       "**%                  ---",
       "                        ",
