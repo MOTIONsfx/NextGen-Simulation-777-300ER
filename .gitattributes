@@ -6,3 +6,12 @@
 
 # Large 3D objects are binary; never normalize or convert line endings
 *.obj -text
+
+# Keep local native sources out of aircraft distributions.
+/native export-ignore
+/.githooks export-ignore
+/.github export-ignore
+/.vscode export-ignore
+/.gitatrributes export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore

@@ -5,3 +5,6 @@
 *state.txt
 *.DS_Store
 *xtlua_debugging.txt
+
+# Keep local native sources out of aircraft distributions.
+/native/
