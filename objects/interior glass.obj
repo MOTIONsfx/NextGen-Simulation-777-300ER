@@ -3,8 +3,8 @@ I
 OBJ
 
 GLOBAL_cockpit_lit
-TEXTURE	interior glass.png
-TEXTURE_NORMAL	interior glass_NML.png
+TEXTURE	interior_glass.png
+TEXTURE_NORMAL	interior_glass_NML.png
 NORMAL_METALNESS
 GLOBAL_specular	1
 BLEND_GLASS
