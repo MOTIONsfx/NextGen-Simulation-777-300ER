@@ -1,2 +1,2 @@
-Branch: main
-Commit: 70
+Branch: cjboy31/fmc-lnav-vnav
+Commit: 72
