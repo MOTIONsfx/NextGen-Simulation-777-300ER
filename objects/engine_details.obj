@@ -305608,7 +305608,7 @@ IDX	277811
 
 ANIM_begin
 ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
-ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_begin	1 0 0 Strato/B777/engine/vibration_pos[0]
 ANIM_rotate_key	-1 -1.0
 ANIM_rotate_key	0 0
 ANIM_rotate_key	1 1.0
@@ -305623,7 +305623,7 @@ ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 ANIM_end
 ANIM_begin
 ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
-ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_begin	1 0 0 Strato/B777/engine/vibration_pos[1]
 ANIM_rotate_key	-1 -1.0
 ANIM_rotate_key	0 0
 ANIM_rotate_key	1 1.0
@@ -305638,7 +305638,7 @@ ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 ANIM_end
 ANIM_begin
 ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
-ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_begin	1 0 0 Strato/B777/engine/vibration_pos[0]
 ANIM_rotate_key	-1 -1.0
 ANIM_rotate_key	0 0
 ANIM_rotate_key	1 1.0
@@ -305652,7 +305652,7 @@ ANIM_trans	9.7 1.0 3.5 9.7 1.0 3.5
 ANIM_end
 ANIM_begin
 ANIM_trans	9.7 -1.0 -3.5 9.7 -1.0 -3.5
-ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_2
+ANIM_rotate_begin	1 0 0 Strato/B777/engine/vibration_pos[1]
 ANIM_rotate_key	-1 -1.0
 ANIM_rotate_key	0 0
 ANIM_rotate_key	1 1.0
@@ -305670,7 +305670,7 @@ ANIM_trans	-9.7 1.0 3.5 -9.7 1.0 3.5
 ANIM_end
 ANIM_begin
 ANIM_trans	-9.7 -1.0 -3.5 -9.7 -1.0 -3.5
-ANIM_rotate_begin	1 0 0 b773/anim/engine_shake_1
+ANIM_rotate_begin	1 0 0 Strato/B777/engine/vibration_pos[0]
 ANIM_rotate_key	-1 -1.0
 ANIM_rotate_key	0 0
 ANIM_rotate_key	1 1.0

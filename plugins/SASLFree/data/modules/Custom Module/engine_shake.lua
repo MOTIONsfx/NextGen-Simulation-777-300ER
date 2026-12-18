@@ -2,7 +2,7 @@
 *****************************************************************************************
 * Script Name: engine_shake
 * Script Description: Engine vibration / wobble. Writes Strato/B777/engine/vibration_pos[]
-*                     (-1..1) for the nacelle animation in engines.obj.
+*                     (-1..1) for the nacelle and detail animations.
 *                     Reacts to N1, engine start, reverse thrust, ground roll, touchdown,
 *                     a failed (windmilling) engine, TURBULENCE (felt from the aircraft's
 *                     own motion, so it works for any source: weather, thermals, wake)
@@ -58,9 +58,9 @@ local g_side    = globalPropertyf("sim/flightmodel/forces/g_side")
 local roll_rate = globalPropertyf("sim/flightmodel/position/P")
 local pitch_rate= globalPropertyf("sim/flightmodel/position/Q")
 local on_ground = globalPropertyi("sim/flightmodel/failures/onground_any")
-local rain      = globalPropertyf("sim/weather/precipitation_on_aircraft_ratio")
-local hail      = globalPropertyf("sim/weather/view/hail_ratio")
-local snow      = globalPropertyf("sim/weather/view/snow_ratio")
+local rain      = globalPropertyf("sim/weather/aircraft/precipitation_on_aircraft_ratio")
+local hail      = globalPropertyf("sim/weather/aircraft/hail_on_aircraft_ratio")
+local snow      = globalPropertyf("sim/weather/aircraft/snow_on_aircraft_ratio")
 
 local n1  = {globalPropertyfae("sim/cockpit2/engine/indicators/N1_percent", 1),
              globalPropertyfae("sim/cockpit2/engine/indicators/N1_percent", 2)}
@@ -72,7 +72,7 @@ local running = {globalPropertyiae("sim/flightmodel/engine/ENGN_running", 1),
 ---------------------------------------------------------------------------------------
 -- Output datarefs
 ---------------------------------------------------------------------------------------
-createGlobalPropertyfa("Strato/B777/engine/vibration_pos", {0, 0})   -- used by engines.obj
+createGlobalPropertyfa("Strato/B777/engine/vibration_pos", {0, 0})   -- used by both engine OBJ files
 createGlobalPropertyfa("Strato/777/engine/shake_amp", {0, 0})        -- for tuning only
 createGlobalPropertyf("Strato/777/engine/turb_index", 0)             -- for tuning only
 local vib = {globalPropertyfae("Strato/B777/engine/vibration_pos", 1),
@@ -92,10 +92,10 @@ local phase_h  = {0.6, 4.1}
 local phase_b  = {{0, 0, 0}, {2.1, 0.7, 5.0}}   -- three slow sines make the buffet look random
 local freq_mul = {1.0, 1.03}         -- so the two engines never lock in step
 local BUF_F    = {1.7, 2.9, 4.6}     -- Hz
-local g_lp, gs_lp, q_lp, p_lp = 1, 0, 0, 0
+local g_lp, gs_lp, q_lp, p_lp
 local turb     = 0
 local td       = 0
-local was_gnd  = false
+local was_gnd
 local last_vs  = 0
 
 local function clamp(x, lo, hi)
@@ -104,14 +104,14 @@ local function clamp(x, lo, hi)
     return x
 end
 
-function update()
-    local dt = get(f_time)
-    if dt <= 0 or dt > 0.5 then return end   -- paused or a big hitch
-
-    -- turbulence index: how far g and rotation rates are from their slow averages
+local function updateTurbulence(dt)
+    -- Measure departures from the slow averages of acceleration and rotation rates.
     local k = clamp(dt / 1.5, 0, 1)
     local g, gs = get(g_nrml), get(g_side)
     local q, p  = get(pitch_rate), get(roll_rate)
+    if g_lp == nil then
+        g_lp, gs_lp, q_lp, p_lp = g, gs, q, p
+    end
     g_lp  = g_lp  + (g  - g_lp)  * k
     gs_lp = gs_lp + (gs - gs_lp) * k
     q_lp  = q_lp  + (q  - q_lp)  * k
@@ -124,70 +124,78 @@ function update()
     local trate = (raw > turb) and TURB_ATTACK or TURB_RELEASE
     turb = turb + (raw - turb) * clamp(trate * dt, 0, 1)
     set(turb_out, turb)
+end
 
-    -- precipitation
-    local pr_rain = clamp(get(rain), 0, 1)
-    local pr_hail = clamp(get(hail), 0, 1)
-    local pr_snow = clamp(get(snow), 0, 1)
-    local storm = math.max(pr_rain, pr_hail, pr_snow)
-
-    -- touchdown thump
-    local gnd = get(on_ground) == 1
-    if gnd and not was_gnd then
+local function updateTouchdown(dt, gnd)
+    if gnd and was_gnd == false then
         td = TD_AMP * clamp(math.abs(last_vs) / 3, 0.3, 1)
     end
     if not gnd then last_vs = get(vs_ms) end
     was_gnd = gnd
     td = td * math.exp(-TD_DECAY * dt)
+end
 
-    local roll = 0
-    if gnd then roll = clamp(get(gnd_speed) / GROUND_REF, 0, 1) end
+local function updateEngine(i, dt, roll, flying_fast, weatherPower, storm)
+    local n = clamp(get(n1[i]), 0, 120)
+    local nf = n / 100
+    local spun = clamp(nf * 2, 0, 1)      -- engines at idle shake less from outside causes
+
+    -- steady shake sources
+    local a_base = BASE_AMP * nf
+    local a_res  = RES_AMP * math.exp(-((n - RES_N1) / RES_WIDTH) ^ 2)
+    local a_rev  = REV_AMP * clamp(get(rev[i]), 0, 1) * (nf ^ 1.5)
+    local a_gnd  = GROUND_AMP * roll * spun
+    local a_wind = 0
+    if get(running[i]) == 0 and n > 4 and flying_fast then
+        a_wind = WINDMILL_AMP * clamp(n / 20, 0, 1)
+    end
+    local st_target = clamp(math.sqrt(a_base^2 + a_res^2 + a_rev^2 + a_gnd^2 + a_wind^2), 0, 1)
+
+    -- irregular shake sources: turbulence, precipitation, touchdown
+    local a_turb = TURB_AMP * clamp(turb, 0, 1.5) * spun * (1 + STORM_BOOST * storm)
+    local a_td   = td * clamp(nf * 3, 0, 1)
+    local ir_target = clamp(math.sqrt(a_turb^2 + weatherPower * nf^2 + a_td^2), 0, 1)
+
+    if n < 1 then st_target = 0; ir_target = 0 end
+
+    local r1 = (st_target > a_st[i]) and ATTACK or RELEASE
+    a_st[i] = a_st[i] + (st_target - a_st[i]) * clamp(r1 * dt, 0, 1)
+    local r2 = (ir_target > a_ir[i]) and (ATTACK * 1.5) or RELEASE
+    a_ir[i] = a_ir[i] + (ir_target - a_ir[i]) * clamp(r2 * dt, 0, 1)
+
+    local fl = (F_LOW  + F_LOW_N1  * nf) * freq_mul[i]
+    local fh = (F_HIGH + F_HIGH_N1 * nf) * freq_mul[i]
+    phase_l[i] = (phase_l[i] + TWO_PI * fl * dt) % TWO_PI
+    phase_h[i] = (phase_h[i] + TWO_PI * fh * dt) % TWO_PI
+    for j = 1, 3 do
+        phase_b[i][j] = (phase_b[i][j] + TWO_PI * BUF_F[j] * freq_mul[i] * dt) % TWO_PI
+    end
+    local buffet = (math.sin(phase_b[i][1]) + 0.8 * math.sin(phase_b[i][2])
+                    + 0.6 * math.sin(phase_b[i][3])) / 2.4
+
+    local v = a_st[i] * (0.75 * math.sin(phase_l[i]) + 0.25 * math.sin(phase_h[i]))
+            + a_ir[i] * buffet
+    set(vib[i], clamp(v, -1, 1))
+    set(amp_out[i], clamp(math.sqrt(a_st[i]^2 + a_ir[i]^2), 0, 1))
+end
+
+function update()
+    local dt = get(f_time)
+    if dt <= 0 or dt > 0.5 then return end   -- paused or a big hitch
+
+    updateTurbulence(dt)
+    local gnd = get(on_ground) == 1
+    updateTouchdown(dt, gnd)
+
+    local pr_rain = clamp(get(rain), 0, 1)
+    local pr_hail = clamp(get(hail), 0, 1)
+    local pr_snow = clamp(get(snow), 0, 1)
+    local storm = math.max(pr_rain, pr_hail, pr_snow)
+    local weatherPower = (RAIN_AMP * pr_rain)^2 + (HAIL_AMP * pr_hail)^2 + (SNOW_AMP * pr_snow)^2
+    local roll = gnd and clamp(get(gnd_speed) / GROUND_REF, 0, 1) or 0
     local flying_fast = get(ias) > 60
 
     for i = 1, 2 do
-        local n = clamp(get(n1[i]), 0, 120)
-        local nf = n / 100
-        local spun = clamp(nf * 2, 0, 1)      -- engines at idle shake less from outside causes
-
-        -- steady shake sources
-        local a_base = BASE_AMP * nf
-        local a_res  = RES_AMP * math.exp(-((n - RES_N1) / RES_WIDTH) ^ 2)
-        local a_rev  = REV_AMP * clamp(get(rev[i]), 0, 1) * (nf ^ 1.5)
-        local a_gnd  = GROUND_AMP * roll * spun
-        local a_wind = 0
-        if get(running[i]) == 0 and n > 4 and flying_fast then
-            a_wind = WINDMILL_AMP * clamp(n / 20, 0, 1)
-        end
-        local st_target = clamp(math.sqrt(a_base^2 + a_res^2 + a_rev^2 + a_gnd^2 + a_wind^2), 0, 1)
-
-        -- irregular shake sources: turbulence, precipitation, touchdown
-        local a_turb = TURB_AMP * clamp(turb, 0, 1.5) * spun * (1 + STORM_BOOST * storm)
-        local a_rain = RAIN_AMP * pr_rain * nf
-        local a_hail = HAIL_AMP * pr_hail * nf
-        local a_snow = SNOW_AMP * pr_snow * nf
-        local a_td   = td * clamp(nf * 3, 0, 1)
-        local ir_target = clamp(math.sqrt(a_turb^2 + a_rain^2 + a_hail^2 + a_snow^2 + a_td^2), 0, 1)
-
-        if n < 1 then st_target = 0; ir_target = 0 end
-
-        local r1 = (st_target > a_st[i]) and ATTACK or RELEASE
-        a_st[i] = a_st[i] + (st_target - a_st[i]) * clamp(r1 * dt, 0, 1)
-        local r2 = (ir_target > a_ir[i]) and (ATTACK * 1.5) or RELEASE
-        a_ir[i] = a_ir[i] + (ir_target - a_ir[i]) * clamp(r2 * dt, 0, 1)
-
-        local fl = (F_LOW  + F_LOW_N1  * nf) * freq_mul[i]
-        local fh = (F_HIGH + F_HIGH_N1 * nf) * freq_mul[i]
-        phase_l[i] = (phase_l[i] + TWO_PI * fl * dt) % TWO_PI
-        phase_h[i] = (phase_h[i] + TWO_PI * fh * dt) % TWO_PI
-        for j = 1, 3 do
-            phase_b[i][j] = (phase_b[i][j] + TWO_PI * BUF_F[j] * freq_mul[i] * dt) % TWO_PI
-        end
-        local buffet = (math.sin(phase_b[i][1]) + 0.8 * math.sin(phase_b[i][2])
-                        + 0.6 * math.sin(phase_b[i][3])) / 2.4
-
-        local v = a_st[i] * (0.75 * math.sin(phase_l[i]) + 0.25 * math.sin(phase_h[i]))
-                + a_ir[i] * buffet
-        set(vib[i], clamp(v, -1, 1))
-        set(amp_out[i], clamp(math.sqrt(a_st[i]^2 + a_ir[i]^2), 0, 1))
+        updateEngine(i, dt, roll, flying_fast, weatherPower, storm)
     end
 end
