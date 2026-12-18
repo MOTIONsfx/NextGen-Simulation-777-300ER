@@ -1,8 +1,8 @@
 --[[ 
 *****************************************************************************************
-* Script Name: Electrical System
+* Script Name: Fuel System
 * Author Name: nathroxer
-* Script Description: Init script for electrical system and gen logic
+* Script Description: Init script for fuel system and jettison controls
 *****************************************************************************************
 --]]
 
@@ -55,13 +55,69 @@ B777DR_min_fuel_temp                           = deferred_dataref("Strato/777/co
 B777DR_fuel_temp                               = deferred_dataref("Strato/777/cockpit/fuel/temp", "number") --fuel temperature
 
 --*************************************************************************************--
---**                             CREATE CUSTOM COMMANDS                              **--
---*************************************************************************************--
+-- Pumps 0..5 use the original order. 6 DC, 7/8 main jettison.
+-- Valves 0/1 FWD/AFT, 2/3 nozzles, 4/5 isolation, 6/7 spar, 8 APU, 9 DC isolation.
+deferred_dataref("Strato/777/fuel/ready", "number")
+deferred_dataref("Strato/777/fuel/quantity", "array[3]")
+deferred_dataref("Strato/777/fuel/invalid_qty", "array[3]")
+deferred_dataref("Strato/777/fuel/invalid_temp", "array[2]")
+deferred_dataref("Strato/777/fuel/freeze_c", "number")
+deferred_dataref("Strato/777/fuel/fmc_min_c", "number")
+deferred_dataref("Strato/777/fuel/invalid_freeze", "number")
+deferred_dataref("Strato/777/fuel/demand", "array[9]")
+deferred_dataref("Strato/777/fuel/motor", "array[9]")
+deferred_dataref("Strato/777/fuel/psi", "array[9]")
+deferred_dataref("Strato/777/fuel/low", "array[9]")
+deferred_dataref("Strato/777/fuel/indication", "array[9]")
+deferred_dataref("Strato/777/fuel/pump_fault", "array[9]")
+deferred_dataref("Strato/777/fuel/sensor", "array[9]")
+deferred_dataref("Strato/777/fuel/auto_stop", "array[2]")
+deferred_dataref("Strato/777/fuel/inhibit", "array[2]")
+deferred_dataref("Strato/777/fuel/valve_cmd", "array[10]")
+deferred_dataref("Strato/777/fuel/valve_pos", "array[10]")
+deferred_dataref("Strato/777/fuel/valve_state", "array[10]")
+deferred_dataref("Strato/777/fuel/valve_jam", "array[10]")
+deferred_dataref("Strato/777/fuel/valve_invalid", "array[10]")
+deferred_dataref("Strato/777/fuel/valve_light", "array[6]")
+deferred_dataref("Strato/777/fuel/fire_handle", "array[2]")
+deferred_dataref("Strato/777/fuel/source", "array[2]")
+deferred_dataref("Strato/777/fuel/suction", "array[2]")
+deferred_dataref("Strato/777/fuel/apu_source", "number")
+deferred_dataref("Strato/777/fuel/scavenge", "array[2]")
+deferred_dataref("Strato/777/fuel/scavenge_fault", "array[2]")
+deferred_dataref("Strato/777/fuel/scavenge_alert", "number")
+deferred_dataref("Strato/777/fuel/imbalance", "number")
+deferred_dataref("Strato/777/fuel/pointer", "number")
+deferred_dataref("Strato/777/fuel/balanced", "number")
+deferred_dataref("Strato/777/fuel/low_main", "array[2]")
+deferred_dataref("Strato/777/fuel/in_center", "number")
+deferred_dataref("Strato/777/fuel/low_center", "number")
+deferred_dataref("Strato/777/fuel/armed", "number")
+deferred_dataref("Strato/777/fuel/manual", "number")
+deferred_dataref("Strato/777/fuel/remain", "number")
+deferred_dataref("Strato/777/fuel/minutes", "number")
+deferred_dataref("Strato/777/fuel/rate", "number")
+deferred_dataref("Strato/777/fuel/dump_rate", "array[3]")
+deferred_dataref("Strato/777/fuel/nozzle_rate", "array[2]")
+deferred_dataref("Strato/777/fuel/hold_seconds", "number")
+deferred_dataref("Strato/777/fuel/completed", "number")
+deferred_dataref("Strato/777/fuel/auto_fault", "number")
+deferred_dataref("Strato/777/fuel/sys_fault", "number")
+deferred_dataref("Strato/777/fuel/main_fault", "number")
+deferred_dataref("Strato/777/fuel/arm_light", "number")
+deferred_dataref("Strato/777/fuel/control_fail", "number")
+deferred_dataref("Strato/777/fuel/stop_fail", "number")
+deferred_dataref("Strato/777/fuel/refuel_door", "number")
+deferred_dataref("Strato/777/fuel/burn_kg", "number")
+deferred_dataref("Strato/777/fuel/dumped_kg", "number")
+deferred_command("Strato/777/fuel/pull","Pull fuel to remain selector")
+deferred_command("Strato/777/fuel/push","Push fuel to remain selector")
+deferred_command("Strato/777/fuel/toggle","Select MAN or MLW")
+deferred_command("Strato/777/fuel/decr","Decrease fuel to remain")
+deferred_command("Strato/777/fuel/incr","Increase fuel to remain")
+deferred_command("Strato/777/fuel/fast_decr","Fast decrease fuel to remain")
+deferred_command("Strato/777/fuel/fast_incr","Fast increase fuel to remain")
 
-
-
---*************************************************************************************--
---**                          FUEL SYSTEM LOGIC PLACEHOLDER                          **--
---*************************************************************************************--
-
-
+-- Versioned discrete requests and replies for NextGenSystems.
+deferred_dataref("Strato/777/native/v1/fuel_in", "array[13]")
+deferred_dataref("Strato/777/native/v1/fuel_out", "array[13]")

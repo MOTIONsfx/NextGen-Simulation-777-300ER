@@ -146,9 +146,21 @@ brake_R_temp = 0
 R_brake_past = 0
 temp_v = 0
 
+-- AMM 29-10-00-025. The isolated C1 outlet is dedicated to
+-- alternate brakes and, after release of its own valve, the nose gear.
+local valveClosed=globalPropertyia("Strato/777/hydraulics/valve/closed")
+local alternatePressure=globalPropertyi("Strato/777/hydraulics/alternate_pressure")
+local function brakeSupply()
+    if get(valveClosed,3)==1 then return get(alternatePressure) end
+    return get(sys_C_press)
+end
+local function noseSupply()
+    if get(valveClosed,4)==1 then return 0 end
+    return brakeSupply()
+end
 function UpdateShuttleValve()
-	if get(sys_C_press) > 200 or get(sys_R_press) > 200 then
-		if get(sys_C_press) > 200 then
+	if brakeSupply() > 200 or get(sys_R_press) > 200 then
+		if brakeSupply() > 200 then
 			if get(sys_R_press) > 200 then
 				set(brake_sys, 3)
 			else
@@ -176,43 +188,22 @@ function UpdateBrakeOnTime()
 	end
 end
 
-function UpdateTruckBrakes() --updates current TBRS brake index
-	if get(ground_speed) ~= gs_past then
-		if get(ground_speed) >= 23.15 and (get(man_brakes_L) > 0 or get(man_brakes_R) > 0 
-		or get(autobrk_apply)) and TBRS_landing_decel == false then
-			TBRS_landing_decel = true
-		elseif get(ground_speed) < 23.15 and get(man_brakes_L) == 0 and get(man_brakes_R) == 0 and TBRS_landing_decel == true then
-			TBRS_landing_decel = false
-		end
-		gs_past = get(ground_speed)
-	end
-	if get(throttle_pos) < 0.6 and get(ground_speed) < 23.15 and get(ground_speed) > 0.08 and get(sys_R_press) > 100 and TBRS_landing_decel == false then --TBRS goes to work only if these apply
-		if TBRS_active_L == 4 then
-			TBRS_active_L = 1
-		end
-		if L_brake_past > 0 and get(L_wheel_brake) == 0 then
-			if TBRS_active_L < 3 then
-				TBRS_active_L = TBRS_active_L + 1
-			else
-				TBRS_active_L = 1
-			end
-		end
-		L_brake_past = get(L_wheel_brake)
-		if TBRS_active_R == 4 then
-			TBRS_active_R = 1
-		end
-		if R_brake_past > 0 and get(R_wheel_brake) == 0 then
-			if TBRS_active_R < 3 then
-				TBRS_active_R = TBRS_active_R + 1
-			else
-				TBRS_active_R = 1
-			end
-		end
-		R_brake_past = get(R_wheel_brake)
-	else
-		TBRS_active_L = 4
-		TBRS_active_R = 4
-	end
+local released={1,1}
+local pressed={false,false}
+function UpdateTruckBrakes()
+    local speed=get(ground_speed)*1.943844
+    local left,right=get(man_brakes_L),get(man_brakes_R)
+    if get(autobrk_apply)==1 or speed>=45 and math.max(left,right)>.01 then TBRS_landing_decel=true
+    elseif speed<45 and math.max(left,right)<.01 then TBRS_landing_decel=false end
+    local taxi=get(park_brake_valve)==0 and get(sys_R_press)>200 and speed>0 and speed<45
+        and not TBRS_landing_decel and math.max(left,right)<.7
+    local function axle(side,demand)
+        if not taxi then pressed[side]=false; return 4 end
+        if demand>.01 then pressed[side]=true
+        elseif pressed[side] then released[side]=released[side]%3+1; pressed[side]=false end
+        return released[side]
+    end
+    TBRS_active_L,TBRS_active_R=axle(1,left),axle(2,right)
 end
 
 function UpdateBrakeTemperatures(delay)
@@ -251,14 +242,9 @@ function UpdateBrakeTemperatures(delay)
 		local R_tgt_temp = R_temp + cool_R
 		brake_L_temp = brake_L_temp + L_tgt_temp
 		brake_R_temp = brake_R_temp + R_tgt_temp
-		if brake_L_temp > 545 or brake_R_temp > 545 then
-			set(eicas_brake_temp, 1)
-		else
-			set(eicas_brake_temp, 0)
-		end
 		--Update temperatures for each truck
 		for i=1,3 do 
-			if TBRS_active_L == 4 or i == TBRS_active_L then
+			if i ~= TBRS_active_L then
 				if truck_brake_temp_L[i] <= 545 and truck_brake_temp_L[i] + L_tgt_temp > 545 then
 					tmp_ovht_L[i] = get(c_time)
 				end
@@ -268,10 +254,10 @@ function UpdateBrakeTemperatures(delay)
 					truck_brake_temp_L[i] = truck_brake_temp_L[i] + L_temp_no_askid + cool_L
 				end
 			else
-				local L_wheel_temp = (get(oat) - get(truck_brake_temp_L[i])) * get(f_time) * L_cooling_coeff * get(tas) * 0.2 * L_deployed --cool the brakes that aren't working
+				local L_wheel_temp = (get(oat) - truck_brake_temp_L[i]) * get(f_time) * L_cooling_coeff * get(tas) * 0.2 * L_deployed --cool the brakes that aren't working
 				truck_brake_temp_L[i] = truck_brake_temp_L[i] + L_wheel_temp
 			end
-			if TBRS_active_R == 4 or i == TBRS_active_R then
+			if i ~= TBRS_active_R then
 				if truck_brake_temp_R[i] <= 545 and truck_brake_temp_R[i] + R_tgt_temp > 545 then
 					tmp_ovht_R[i] = get(c_time)
 				end
@@ -281,7 +267,7 @@ function UpdateBrakeTemperatures(delay)
 					truck_brake_temp_R[i] = truck_brake_temp_R[i] + R_temp_no_askid + cool_R
 				end
 			else
-				local R_wheel_temp = (get(oat) - get(truck_brake_temp_R[i])) * get(f_time) * R_cooling_coeff * get(tas) * 0.2 * R_deployed
+				local R_wheel_temp = (get(oat) - truck_brake_temp_R[i]) * get(f_time) * R_cooling_coeff * get(tas) * 0.2 * R_deployed
 				truck_brake_temp_R[i] = truck_brake_temp_R[i] + R_wheel_temp
 			end
 		end
@@ -289,60 +275,56 @@ function UpdateBrakeTemperatures(delay)
 	end
 end
 
+-- Pair temperatures follow the source aircraft's six axle sensors.
+-- Heat calibration and tire thresholds are simulator approximations.
+local hot,hotSince={},{}
+local nosePsi=createGlobalPropertyfa("Strato/777/gear/nose_psi",{202,200})
+local tireAlert=createGlobalPropertyia("Strato/777/gear/tire_alert",{0,0,0,0,0,0,0,0,0,0,0,0,0,0})
+local function inspect(p,q,index1,index2)
+    local mismatch=math.abs(p-q)>25
+    local a,b=mismatch or p<150 or p>250,mismatch or q<150 or q>250
+    set(tireAlert,a and 1 or 0,index1)
+    set(tireAlert,b and 1 or 0,index2)
+    return a or b
+end
 function UpdateTirePsi()
-	local n_tires_popped_L = 0 --number of tires that have fuse plugs melted on the left
-	local n_tires_popped_R = 0 --number of tires that have fuse plugs melted on the right
-	for i=1,3 do
-		local psi_L = globalPropertyfae("Strato/777/gear/truck_L_psi", i)
-		local psi_LL = globalPropertyfae("Strato/777/gear/truck_L_psi", i + 3)
-		local psi_R = globalPropertyfae("Strato/777/gear/truck_R_psi", i)
-		local psi_RR = globalPropertyfae("Strato/777/gear/truck_R_psi", i + 3)
-		if truck_brake_temp_L[i] < 545 or get(c_time) < tmp_ovht_L[i] + 120 - ((truck_brake_temp_L[i] * 120) / 1090) and L_fuse_plugs_melt[i] == 0 then
-			local press_L = pressures_L[i] + ((truck_brake_temp_L[i] - get(oat)) * 0.18 + 3.2) * 0.02 --Tire pressure under normal circumstances 
-			local press_LL = pressures_L[i + 3] + ((truck_brake_temp_L[i] - get(oat)) * 0.18 + 3.2) * 0.02
-			set(psi_L, press_L)
-			set(psi_LL, press_LL)
-		else --fuse plugs melt at above approximately 545 degC
-			L_fuse_plugs_melt[i] = 1
-			local tgt_L = get(psi_L) - get(psi_L) * 0.02
-			local tgt_LL = get(psi_LL) - get(psi_LL) * 0.02
-			if tgt_L < 100 or tgt_LL < 100 then
-				set(eicas_tire_press, 1)
-			end
-			set(psi_L, tgt_L)
-			set(psi_LL, tgt_LL)
-			pressures_L[i] = tgt_L
-			pressures_L[i + 3] = tgt_LL
-		end
-		if pressures_L[1] < 10 and pressures_L[3] < 10 and pressures_L[6] < 10 then
-			set(L_tire_fail, 6)
-		end
-		if (truck_brake_temp_R[i] < 545 or get(c_time) < tmp_ovht_R[i] + 60 - truck_brake_temp_R[i] * 60 / 1090) and R_fuse_plugs_melt[i] == 0 then
-			local press_R = pressures_R[i] + ((truck_brake_temp_R[i] - get(oat)) * 0.18 + 3.2) * 0.02
-			local press_RR = pressures_R[i + 3] + ((truck_brake_temp_R[i] - get(oat)) * 0.18 + 3.2) * 0.02
-			set(psi_R, press_R)
-			set(psi_RR, press_RR)
-		else --fuse plugs melt at above approximately 545 degC
-			R_fuse_plugs_melt[i] = 1
-			local tgt_R = get(psi_R) - get(psi_R) * 0.02
-			local tgt_RR = get(psi_RR) - get(psi_RR) * 0.02
-			if tgt_R < 100 or tgt_RR < 100 then
-				set(eicas_tire_press, 1)
-			end
-			set(psi_R, tgt_R)
-			set(psi_RR, tgt_RR)
-			pressures_R[i] = tgt_R
-			pressures_R[i + 3] = tgt_RR
-		end
-		if pressures_R[1] < 10 and pressures_R[3] < 10 and pressures_R[6] < 10 then
-			set(R_tire_fail, 6)
-		end
-	end
+    local anyHot=false
+    local fault=inspect(get(nosePsi,1),get(nosePsi,2),13,14)
+    local dt=math.max(0,math.min(.2,get(f_time)))
+    local function side(temp,base,plug,psi,offset,simFail)
+        local empty=0
+        for i=1,3 do
+            local heat=temp[i]
+            local idx=offset+i
+            local indication=math.floor((heat*.0101-.5051)*10+.5)/10
+            if indication>=5 then hot[idx]=true elseif indication<4.5 then hot[idx]=false end
+            if hot[idx] then anyHot=true end
+            if heat>=545 then
+                hotSince[idx]=(hotSince[idx] or 0)+dt
+                if hotSince[idx]>=math.max(5,120-heat*120/1090) then plug[i]=1 end
+            else hotSince[idx]=0 end
+            for j=i,i+3,3 do
+                local value
+                if plug[i]==1 then
+                    base[j]=base[j]*math.exp(-.60*dt)
+                    value=base[j]
+                else value=base[j]+(heat-get(oat))*.0036 end
+                set(psi,math.max(0,math.min(400,value)),j)
+                if value<10 then empty=empty+1 end
+            end
+            if inspect(get(psi,i),get(psi,i+3),idx,idx+3) then fault=true end
+        end
+        if empty==6 then set(simFail,6) end
+    end
+    side(truck_brake_temp_L,pressures_L,L_fuse_plugs_melt,truck_L_psi,0,L_tire_fail)
+    side(truck_brake_temp_R,pressures_R,R_fuse_plugs_melt,truck_R_psi,6,R_tire_fail)
+    set(eicas_tire_press,fault and 1 or 0)
+    set(eicas_brake_temp,anyHot and 1 or 0)
 end
 
 function UpdateBrakeAcc()
 	local use = 0 --use of brake accumulator
-	if get(sys_C_press) < 200 and get(sys_R_press) < 200 then
+	if brakeSupply() < 200 and get(sys_R_press) < 200 then
 		use = 1
 		local delta = (get(acc_load_current) - get(acc_load_past)) / 2
 		local discharge = 400 * delta 
@@ -364,16 +346,15 @@ end
 function ApplyBrakingWithAntiSkid(tgt_L, tgt_R)
 	local effect_L = 1
 	local load_total = 0
-	local brake_system_press = globalPropertyiae("Strato/777/hydraulics/press", get(brake_sys))
-	if get(brake_acc_in_use) == 1 then
-		brake_system_press = brake_acc
-	end
-	if get(brake_system_press) < 1500 then
-		effect_L = get(brake_system_press) / 1500
+	local supplyPsi=get(brake_sys)==2 and brakeSupply() or get(sys_R_press)
+    if get(brake_acc_in_use)==1 then supplyPsi=get(brake_acc) end
+    supplyPsi=math.max(0,math.min(3100,supplyPsi))
+    if supplyPsi < 1500 then
+		effect_L = supplyPsi / 1500
 	end
 	local effect_R = effect_L
 	if TBRS_active_L ~= 4 then
-		effect_L = effect_L * 0.3
+		effect_L = effect_L * (2/3)
 	end
 	local skid_ratio_L = 0 --Custom skid ratio. Xplane's are sus
 	if get(ground_speed) > 0 then
@@ -384,7 +365,7 @@ function ApplyBrakingWithAntiSkid(tgt_L, tgt_R)
 		if effect_L * tgt > 0 and get(L_wheel_brake) == 0 then --Update time when we started using the brake
 			tmp[1] = get(c_time)
 		end
-		set(brake_press_L, get(brake_press_L) + (effect_L * tgt * get(brake_system_press) - get(brake_press_L)) * 0.1)
+		set(brake_press_L, get(brake_press_L) + (effect_L * tgt * supplyPsi - get(brake_press_L)) * 0.1)
 		if get(brake_acc_in_use) == 0 then --set load to pedal setting when accumulator is in use to get more realistic consumption
 			load_total = tgt
 		end
@@ -392,9 +373,9 @@ function ApplyBrakingWithAntiSkid(tgt_L, tgt_R)
 		set(brake_press_L, get(brake_press_L) + (get(park_brake_valve) * get(brake_press_L) - get(brake_press_L)) * 0.1)
 	end
 	set(L_wheel_brake, get(brake_press_L) / 3100)
-	set(brake_qty_L, get(brake_qty_L) + (0.02 * get(brake_press_L) / 3100 - get(brake_qty_L)) * math.abs((get(brake_press_L) - get(brake_system_press)) * 0.1 / 3100))
+	set(brake_qty_L, get(brake_qty_L) + (0.02 * get(brake_press_L) / 3100 - get(brake_qty_L)) * math.abs((get(brake_press_L) - supplyPsi) * 0.1 / 3100))
 	if TBRS_active_R ~= 4 then
-		effect_R = effect_R * 0.3
+		effect_R = effect_R * (2/3)
 	end
 	local skid_ratio_R = 0
 	if get(ground_speed) > 0 then
@@ -405,7 +386,7 @@ function ApplyBrakingWithAntiSkid(tgt_L, tgt_R)
 		if effect_R * tgt > 0 and get(R_wheel_brake) == 0 then
 			tmp[2] = get(c_time)
 		end
-		set(brake_press_R, get(brake_press_R) + (effect_R * tgt * get(brake_system_press) - get(brake_press_R)) * 0.1)
+		set(brake_press_R, get(brake_press_R) + (effect_R * tgt * supplyPsi - get(brake_press_R)) * 0.1)
 		if get(brake_acc_in_use) == 0 then
 			load_total = load_total + tgt
 		end
@@ -413,14 +394,14 @@ function ApplyBrakingWithAntiSkid(tgt_L, tgt_R)
 		set(brake_press_R, get(brake_press_R) + (get(park_brake_valve) * get(brake_press_R) - get(brake_press_R)) * 0.1)
 	end
 	set(R_wheel_brake, get(brake_press_R) / 3100)
-	set(brake_qty_R, get(brake_qty_R) + (0.02 * get(brake_press_R) / 3100 - get(brake_qty_R)) * math.abs((get(brake_press_R) - get(brake_system_press)) * 0.1 / 3100))
+	set(brake_qty_R, get(brake_qty_R) + (0.02 * get(brake_press_R) / 3100 - get(brake_qty_R)) * math.abs((get(brake_press_R) - supplyPsi) * 0.1 / 3100))
 	if get(brake_acc_in_use) == 1 then
 		load_total = tgt_L + tgt_R
 	end
 	if get(sys_R_press) > 100 then --Updating load
 		local h_load = globalPropertyfae("Strato/777/gear/brake_load", 2)
 		set(h_load, load_total)
-	elseif get(sys_R_press) < 100 and get(sys_C_press) > 100 then
+	elseif get(sys_R_press) < 100 and brakeSupply() > 100 then
 		local h_load = globalPropertyfae("Strato/777/gear/brake_load", 1)
 		set(h_load, load_total)
 	else
@@ -438,18 +419,10 @@ function UpdateLdgTarget()
 		altn_used = 1
 	else
 		if get(rmw_onground) == 0 and get(lmw_onground) == 0 and altn_used == 0 then
-			if get(sys_C_press) > 1000 then
-				--Allow landing gear to operate normally when pressure is ok
-				mlg_target = get(normal_gear)
-				nose_gear_target = get(normal_gear)
-			else
-				if mlg_locked == 0 then
-					mlg_target = 1
-				end
-				if nose_gear_locked == 0 then
-					nose_gear_target = 1
-				end
-			end
+            if get(sys_C_press)>1000 then mlg_target=get(normal_gear)
+            elseif mlg_locked==0 then mlg_target=1 end
+            if noseSupply()>1000 then nose_gear_target=get(normal_gear)
+            elseif nose_gear_locked==0 then nose_gear_target=1 end
 		end
 	end
 	if get(altn_gear) == 0 and get(normal_gear) == 1 then
@@ -458,6 +431,7 @@ function UpdateLdgTarget()
 end
 
 function UpdateBrakeTgt()
+    L_brake_tgt,R_brake_tgt=0,0
 	local man_tgt_l = get(man_brakes_L)
 	local man_tgt_r = get(man_brakes_R)
 	if get(rmw_onground) == 1 then
@@ -485,45 +459,36 @@ function UpdateBrakeTgt()
 	end
 end
 
+local held={false,false}
+local tillerInput=createGlobalPropertyf("Strato/777/gear/tiller_input",0)
+for idx,side in ipairs({"left","right"}) do
+    local key=idx
+    local cmd=sasl.createCommand("Strato/777/commands/gear/tiller_"..side,"Hold tiller "..side)
+    sasl.registerCommandHandler(cmd,1,function(phase) held[key]=phase~=SASL_COMMAND_END return 0 end)
+end
+local rolloutSteer=globalPropertyf("Strato/777/afds/land/steer")
+local rolloutPhase=globalPropertyf("Strato/777/afds/land/phase")
+local rolloutAP=globalPropertyi("Strato/777/afds/engaged")
 function UpdateGearStrg(r_time)
-	local h_load = globalPropertyfae("Strato/777/hydraulics/load", 8) 
-	local nw_ratio = 70
-	local w_tgt = 0 --steering target for the main wheels
-	local l_all = 0 --total load created by steering 0.1 max
-	if Round(get(nw_speed), 2) / 6.28 >= 5 then --converting radians to rotations per second
-		nw_ratio = 13
-	else
-		local rotations = Round(get(nw_speed), 2) / 6.28
-		nw_ratio = 70 - 57 * (rotations / 5)
-	end
-	if get(sys_C_press) > 450 then
-		local nw_tgt = 0
-		if get(nw_onground) == 1 then --steering happens only on ground to prevent tire skidding
-			nw_tgt = nw_ratio * get(rudder_pedals)
-		end
-		set(nw_strg, get(nw_strg) + (nw_tgt - get(nw_strg)) * r_time * get(f_time))
-		l_all = 0.05 * math.abs(get(rudder_pedals))
-		if math.abs(get(nw_strg)) > 13 and get(throttle_pos) < 0.5 then
-			set(main_s_locked, 0)
-			w_tgt = (-1 * Round(get(rudder_pedals), 3) - 0.185) / 0.815 * 14
-		else
-			if math.abs(get(r_w_strg)) < 0.1 and math.abs(get(l_w_strg)) < 0.1 then
-				set(main_s_locked, 1)
-			end
-		end
-	else --if there's not enough pressure, gear steering is done by natural forces
-		if get(ground_speed) > 0.1 and math.abs(get(nw_strg)) < 50 then
-			local tgt = 0
-			if get(tas) > 60 then
-				tgt = (get(rudder) / 27.5) * -20
-			end
-			set(nw_strg, get(nw_strg) + (tgt - get(nw_strg)) * 0.4 * get(f_time))
-		end
-	end
-	l_all = l_all + 0.05 * (w_tgt / 14) --updating load
-	set(h_load, l_all)
-	set(r_w_strg, get(r_w_strg) + (w_tgt - get(r_w_strg)) * r_time * get(f_time))
-	set(l_w_strg, get(l_w_strg) + (w_tgt - get(l_w_strg)) * r_time * get(f_time))
+    local input=lim(get(tillerInput)+(held[2] and 1 or 0)-(held[1] and 1 or 0),1,-1)
+    local target,main=0,0
+    local powered=noseSupply()>450
+    if powered and get(nw_onground)==1 then
+        if math.abs(input)>.01 then target=input*70
+        elseif get(rolloutPhase)==4 and get(rolloutAP)==1 and math.abs(get(rudder_pedals))<.05 then
+            target=lim(get(rolloutSteer),6,-6)
+        else target=lim(get(rudder_pedals),1,-1)*7 end
+    end
+    local dt=math.max(0,get(f_time))
+    local a=1-math.exp(-r_time*dt)
+    local nose=get(nw_strg)+(target-get(nw_strg))*a
+    set(nw_strg,nose)
+    if powered and get(sys_C_press)>450 and math.abs(nose)>13 and get(throttle_pos)<.5 then
+        main=(nose>0 and -1 or 1)*math.min(14,(math.abs(nose)-13)*14/57)
+    end
+    set(main_s_locked,math.abs(main)<.01 and math.abs(get(l_w_strg))<.1 and 1 or 0)
+    for _,wheel in ipairs({r_w_strg,l_w_strg})do set(wheel,get(wheel)+(main-get(wheel))*a) end
+    set(globalPropertyfae("Strato/777/hydraulics/load",8),.05*(math.abs(target)/70+math.abs(main)/14))
 end
 
 function IsNoseReady()
@@ -570,7 +535,7 @@ function UpdateGearDoors()
 				end
 			end
 		end
-		if get(door) ~= c_door_tgt then
+		if (i>2 or get(valveClosed,4)==0 or get(altn_gear)==1) and get(door) ~= c_door_tgt then
 			EvenAnim(door, c_door_tgt, door_step)
 		end
 	end
@@ -578,12 +543,15 @@ end
 
 function UpdateActuatorPress()
 	--Retracting gear only if wheels are stationary
-	if get(nw_actual) ~= nose_gear_target then
-		if nose_gear_target == 0 and get(sys_C_press) >= 700 then
+	if get(valveClosed,4)==1 and get(altn_gear)==0 then
+        nose_gear_locked=1
+        actuator_press[1]=0
+    elseif get(nw_actual) ~= nose_gear_target then
+		if nose_gear_target == 0 and noseSupply() >= 700 then
 			nose_door_tgt = 1
 			if IsNoseReady() == true then
 				nose_gear_locked = 0 --Unlocking gear to allow movement
-				actuator_press[1] = 700 + (get(sys_C_press) - 700) * 0.8
+				actuator_press[1] = 700 + (noseSupply() - 700) * 0.8
 			end
 		elseif nose_gear_target == 1 then
 			nose_door_tgt = 1
@@ -591,7 +559,7 @@ function UpdateActuatorPress()
 			if IsNoseReady() == true then
 				ldg_extend = 1
 				nose_gear_locked = 0
-				if get(sys_C_press) >= 100 and get(altn_gear) == 0 then
+				if noseSupply() >= 100 and get(altn_gear) == 0 then
 					actuator_press[1] = 100
 				else
 					actuator_press[1] = 0
@@ -599,7 +567,7 @@ function UpdateActuatorPress()
 			end
 		end
 	else
-		if get(sys_C_press) > 1000 and get(altn_gear) == 0 then --raise doors if pressure is normal and alternate extension is not used
+		if noseSupply() > 1000 and get(altn_gear) == 0 then --raise doors if pressure is normal and alternate extension is not used
 			nose_door_tgt = 0
 		end
 		actuator_press[1] = 0

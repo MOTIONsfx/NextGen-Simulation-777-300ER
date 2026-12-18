@@ -1,306 +1,292 @@
---[[
-*****************************************************************************************
-* Script Name: auto_thr
-* Author Name: discord/bruh4096#4512(Tim G.)
-* Script Description: Code for autothrottle
-*****************************************************************************************
---]]
-
-addSearchPath(moduleDirectory .. "/Custom Module/AUTOFLT/FBW")
-
-include("fbw_controllers.lua")
-include("misc_tools.lua")
+-- Autothrottle. FCOM 4.10.24 and 4.20.8-18 describe mode transitions.
 include("constants.lua")
 
+local arm = {
+    globalPropertyi("Strato/777/mcp/autothr_arm_l"),
+    globalPropertyi("Strato/777/mcp/autothr_arm_r")
+}
+local vnavAT={
+    thrust=globalPropertyf("Strato/777/afds/vnav/thrust"),
+    target=globalPropertyf("Strato/777/afds/vnav/speed"),
+    inhibit=false,held=false,last=0}
+local speedRequest = globalPropertyi("Strato/777/mcp/at_spd_request")
+local speedActive = globalPropertyi("Strato/777/mcp/spd_hold")
+local toga = globalPropertyi("Strato/777/mcp/toga")
+local disconnect = globalPropertyi("Strato/777/mcp/at_disc")
+local ap = globalPropertyi("Strato/777/afds/engaged")
+local fdL = globalPropertyi("Strato/777/mcp/flt_dir_pilot")
+local fdR = globalPropertyi("Strato/777/mcp/flt_dir_copilot")
+local vertical = globalPropertyi("Strato/777/afds/fma/active_vert_mode")
+local capture = globalPropertyi("Strato/777/afds/fma/alt_acq")
+local modeOutput = globalPropertyi("Strato/777/afds/fma/at_mode")
+local sideOutput = globalPropertyi("Strato/777/fma/at_side")
+local boxOutput = globalPropertyi("Strato/777/fma/at_box")
+local servoOutput = globalPropertyi("Strato/777/fma/at_servo")
+local gaActive = globalPropertyi("Strato/777/autothr/go_around")
+local caution = globalPropertyi("Strato/777/autothr/disconnect")
 
-tgt_ias = globalPropertyf("sim/cockpit2/autopilot/airspeed_dial_kts")
---autothr_arm = globalPropertyi("Strato/777/mcp/at_arm")
-autothr_arm_l = globalPropertyi("Strato/777/mcp/autothr_arm_l")
-autothr_arm_r = globalPropertyi("Strato/777/mcp/autothr_arm_r")
-spd_hold = globalPropertyi("Strato/777/mcp/spd_hold")
-toga = globalPropertyi("Strato/777/mcp/toga")
-at_disc = globalPropertyi("Strato/777/mcp/at_disc")
-n1_lim = createGlobalPropertyf("Strato/777/autothr/n1_lim", 95)
-throt_res_rt = createGlobalPropertyf("Strato/777/autothr/throt_res_rt", 0.95)
-ap_engaged = globalPropertyi("Strato/777/mcp/ap_on")
+local cmd = globalPropertyfa("sim/cockpit2/engine/actuators/throttle_jet_rev_ratio")
+local hardware = globalPropertyfa("sim/cockpit2/engine/actuators/hardware_throttle_ratio")
+local reverse = globalPropertyfa("sim/flightmodel2/engines/thrust_reverser_deploy_ratio")
+local n1 = globalPropertyfa("sim/flightmodel/engine/ENGN_N1_")
+local running = globalPropertyia("sim/flightmodel/engine/ENGN_running")
+local n1Bug = globalPropertyfa("sim/cockpit2/engine/actuators/N1_target_bug")
+local takeoffN1 = globalPropertyf("Strato/777/engines/to_n1")
+local goAroundN1 = globalPropertyf("Strato/777/engines/ga_n1")
+local ratingMode = globalPropertyf("Strato/777/engines/rating_mode")
+local n1Limit = createGlobalPropertyf("Strato/777/autothr/n1_lim", 95)
+local debugCommand = createGlobalPropertyf("Strato/777/autothr_dbg/cmd", 0)
+local failed = globalPropertyi("sim/operation/failures/rel_servo_thro")
+local ground = globalPropertyi("sim/flightmodel/failures/onground_any")
+local flaps = globalPropertyf("sim/cockpit2/controls/flap_handle_request_ratio")
+local arrival={
+    autoIdle=globalPropertyf("Strato/777/afds/land/idle"),
+    autoLanding=globalPropertyf("Strato/777/afds/land/phase"),
+    approachGS=globalPropertyf("Strato/777/afds/gs"),
+    releasedGS=globalPropertyf("Strato/777/afds/ga_release")
+}
+local gs = globalPropertyi("sim/cockpit2/autopilot/glideslope_status")
+local selectedSpeed = globalPropertyf("sim/cockpit2/autopilot/airspeed_dial_kts")
+local mcpAltitude = globalPropertyf("sim/cockpit/autopilot/altitude")
+local maxSpeed = globalPropertyi("Strato/777/fctl/vmax")
+local stall = globalPropertyi("Strato/777/fctl/vstall")
+local maneuver = globalPropertyi("Strato/777/fctl/vmanuever")
+local ias = globalPropertyf("sim/cockpit2/gauges/indicators/airspeed_kts_pilot")
+local ra = globalPropertyf("sim/cockpit2/gauges/indicators/radio_altimeter_height_ft_pilot")
+local altitude = globalPropertyf("sim/cockpit2/gauges/indicators/altitude_ft_pilot")
+local vsi = globalPropertyf("sim/cockpit2/gauges/indicators/vvi_fpm_pilot")
+local period = globalPropertyf("sim/operation/misc/frame_rate_period")
 
---Flight directors:
-flt_dir_pilot = globalPropertyi("Strato/777/mcp/flt_dir_pilot")
-flt_dir_copilot = globalPropertyi("Strato/777/mcp/flt_dir_copilot")
+local mode = AT_MODE_OFF
+local takeoff, ga, flchHold = false, false, false
+local previousDisc, previousFD = false, false
+local previousVertical, flchAvailable = VERT_MODE_OFF, false
+local fieldAltitude, previousSpeed
+local hardwareAtEngagement = {}
+local speedTrend, slowTime, boxTime, landingTime = 0, 0, 0, 0
+local protectedSpeed = false
+local selectionInhibited = false
 
-mcp_alt_val = globalPropertyf("sim/cockpit/autopilot/altitude")
-
-thr_kp = createGlobalPropertyf("Strato/777/autothr_dbg/kp", 0.000045)
-thr_ki = createGlobalPropertyf("Strato/777/autothr_dbg/ki", 0.000)
-thr_kd = createGlobalPropertyf("Strato/777/autothr_dbg/kd", 0.00058)
-thr_et = createGlobalPropertyf("Strato/777/autothr_dbg/et", 0)
-thr_cmd = createGlobalPropertyf("Strato/777/autothr_dbg/cmd", 0)
-thr_resp = createGlobalPropertyf("Strato/777/autothr_dbg/resp", 0.04)
-pred_ias_kt = createGlobalPropertyf("Strato/777/autothr_dbg/pred_ias_kt", 0)
-pred_ias_sec = createGlobalPropertyf("Strato/777/autothr_dbg/pred_ias_sec", 10)
-
-autothr_mode_dr = globalPropertyi("Strato/777/fma/at_mode")
-curr_vert_mode = globalPropertyi("Strato/777/fma/active_vert_mode")
-alt_acq = globalPropertyi("Strato/777/fma/alt_acq")
-
-throttle_cmd = globalPropertyf("sim/cockpit2/engine/actuators/throttle_ratio_all")
-throttle_cmd_l = globalPropertyfae("sim/cockpit2/engine/actuators/throttle_jet_rev_ratio", 1)
-throttle_cmd_r = globalPropertyfae("sim/cockpit2/engine/actuators/throttle_jet_rev_ratio", 2)
-L_reverser_deployed = globalPropertyiae("sim/cockpit2/annunciators/reverser_on", 1)
-R_reverser_deployed = globalPropertyiae("sim/cockpit2/annunciators/reverser_on", 2)
-
-ra_pilot = globalPropertyf("sim/cockpit2/gauges/indicators/radio_altimeter_height_ft_pilot")
-ra_copilot = globalPropertyf("sim/cockpit2/gauges/indicators/radio_altimeter_height_ft_copilot")
-cas_pilot = globalPropertyf("sim/cockpit2/gauges/indicators/airspeed_kts_pilot")
-cas_copilot = globalPropertyf("sim/cockpit2/gauges/indicators/airspeed_kts_copilot")
-gs_dref = globalPropertyf("sim/cockpit2/gauges/indicators/ground_speed_kt")
-
---Critical speeds:
-max_allowable = globalPropertyi("Strato/777/fctl/vmax")
-stall_speed = globalPropertyi("Strato/777/fctl/vstall")
-
--- We use pitch here to limit idle thrust
-pitch_pilot = globalPropertyf("sim/cockpit/gyros/the_ind_ahars_pilot_deg")
-pitch_copilot = globalPropertyf("sim/cockpit/gyros/the_ind_ahars_copilot_deg")
-alt_pilot = globalPropertyf("sim/cockpit2/gauges/indicators/altitude_ft_pilot")
-alt_copilot = globalPropertyf("sim/cockpit2/gauges/indicators/altitude_ft_copilot")
-ra_pilot = globalPropertyf("sim/cockpit2/gauges/indicators/radio_altimeter_height_ft_pilot")
-ra_copilot = globalPropertyf("sim/cockpit2/gauges/indicators/radio_altimeter_height_ft_copilot")
-
-vs_pilot_fpm = globalPropertyf("sim/cockpit2/gauges/indicators/vvi_fpm_pilot")
-vs_copilot_fpm = globalPropertyf("sim/cockpit2/gauges/indicators/vvi_fpm_copilot")
-
-engn_L_n1 = globalPropertyfae("sim/flightmodel/engine/ENGN_N1_", 1)
-engn_R_n1 = globalPropertyfae("sim/flightmodel/engine/ENGN_N1_", 2)
-
-f_time = globalPropertyf("sim/operation/misc/frame_rate_period")
-
-AT_KP = 0.000045
-AT_KD = 0.00058
-
-ias_last = {0, 0}
-gs_last = {0, 0}
-ra_last = 0
-PITCH_MAX = 15
-PITCH_MIN = 0
-THR_SERVO_RESPONSE = 0.002
-AT_FLARE_ENTRY_FT = 100
-THR_MAX_N1_DEV = 4
-
-at_flare_begin_ft = 0
-spd_flc_start_kts = 0
-
-
-curr_at_mode = AT_MODE_OFF
-at_engaged = false
-flc_thr_ratio = 1
-mcp_alt_last = 0
-thr_joy_last = 0
-
-function getThrottleIdleAltitudeFt(vs_entry)
-    local curr_vs = lim(vs_entry, 0, -1500)
-    local vs_calc = -1500 - curr_vs
-    return 50 + (vs_calc / 1500) * 30
+local function clamp(value, minimum, maximum)
+    return math.max(minimum, math.min(maximum, value))
 end
 
-function getThrottleN1HoldCmd(rt_sd)  -- Just holds the n1 at n1_lim
-    local avg_n1 = get(engn_L_n1)
-    if rt_sd == 1 then
-        avg_n1 = get(engn_R_n1)
-    end
-    local n1_err = get(n1_lim) - avg_n1
-    return AT_KP * n1_err
+local function rating(value)
+    return value >= 50 and value <= 115
 end
 
-function setThrottleCmd(cmd, rt_sd)
-    if get(autothr_arm_l) == 1 and rt_sd == 0 then
-        set(throttle_cmd_l, cmd)
-    elseif get(autothr_arm_r) == 1 and rt_sd == 1 then
-        set(throttle_cmd_r, cmd)
-    end
+local function servoLimit(side)
+    local target = get(n1Bug, side)
+    local override = ga and get(goAroundN1) or takeoff and get(takeoffN1)
+    if override and rating(override) then target = override end
+    if rating(target) then return target end
+    return 95
 end
-
-function getThrottleCmd(rt_sd)
-    local cr_throt_cmd = get(throttle_cmd_l)
-    if rt_sd == 1 then
-        cr_throt_cmd = get(throttle_cmd_r)
-    end
-    return cr_throt_cmd
-end
-
-function setThrottleIASHoldCmd(ias_tgt_kts, thr_ratio, rt_sd)
-    at_engaged = true
-    if get(f_time) ~= 0 then
-        local avg_ias = (get(cas_pilot) + get(cas_copilot)) / 2
-        local avg_pitch = (get(pitch_pilot) + get(pitch_copilot)) / 2
-        local avg_vs = (get(vs_pilot_fpm) + get(vs_copilot_fpm)) / 2
-        local avg_n1 = get(engn_L_n1)
-        if rt_sd == 1 then
-            avg_n1 = get(engn_R_n1)
-        end
-        local cr_throt_cmd = getThrottleCmd(rt_sd)
-
-        local curr_gs = get(gs_dref)
-
-        avg_pitch = lim(avg_pitch, PITCH_MAX, PITCH_MIN)
-        local min_idle = 0.04 * avg_pitch
-
-        local ias_accel = (avg_ias - ias_last[rt_sd+1]) / get(f_time)
-        local gs_accel = (curr_gs - gs_last[rt_sd+1]) / get(f_time)
-
-        local ias_err = ias_tgt_kts - avg_ias
-        local at_out = AT_KP * ias_err - AT_KD * (gs_accel - (avg_vs / 16000))
-        set(thr_cmd, at_out)
-        local autothr_cmd = lim(cr_throt_cmd+at_out, thr_ratio, min_idle)
-        if autothr_cmd > cr_throt_cmd and 
-            (math.abs(avg_n1 - get(n1_lim)) <= THR_MAX_N1_DEV or avg_n1 > get(n1_lim)) then
-            local n1_hold_cmd = getThrottleN1HoldCmd(rt_sd)
-            autothr_cmd = lim(cr_throt_cmd+n1_hold_cmd, thr_ratio, min_idle)
-        end
-        local thr_lvr_cmd = EvenChange(cr_throt_cmd, autothr_cmd, THR_SERVO_RESPONSE)
-        if math.abs(cr_throt_cmd-min_idle) < 0.001 and curr_at_mode == AT_MODE_FLC_RETARD then
-            curr_at_mode = AT_MODE_HOLD
-        end
-        setThrottleCmd(thr_lvr_cmd, rt_sd)
-        ias_last[rt_sd+1] = avg_ias
-        gs_last[rt_sd+1] = curr_gs
-    end
-end
-
-function setThrottleRetardCmd(rt_sd)
-    local cr_throt_cmd = getThrottleCmd(rt_sd)
-    local thr_lvr_cmd = EvenChange(cr_throt_cmd, 0, THR_SERVO_RESPONSE)
-    setThrottleCmd(thr_lvr_cmd, rt_sd)
-end
-
-function setThrottleRefCmd(rt_sd)
-    local cr_throt_cmd = getThrottleCmd(rt_sd)
-    local n1_hold_cmd = getThrottleN1HoldCmd(rt_sd)
-    local autothr_cmd = lim(cr_throt_cmd+n1_hold_cmd, 1, 0)
-    local thr_lvr_cmd = EvenChange(cr_throt_cmd, autothr_cmd, THR_SERVO_RESPONSE)
-    setThrottleCmd(thr_lvr_cmd, rt_sd)
-end
-
-function setThrottleFlcRatio()
-    local avg_alt = (get(alt_pilot) + get(alt_copilot)) / 2
-    local alt_err = mcp_alt_last - avg_alt
-    flc_thr_ratio = lim(alt_err/4000, 1, 0.85)
-end
-
-function setThrottleFlcCmd(v_mode, rt_sd)
-    if v_mode == VERT_MODE_FLC_CLB then
-        local tgt_spd_kts = math.max(get(tgt_ias)+35, spd_flc_start_kts+35)
-        setThrottleIASHoldCmd(tgt_spd_kts, flc_thr_ratio, rt_sd)
-    else
-        local tgt_spd_kts = math.min(get(tgt_ias)-12, spd_flc_start_kts-12)
-        --local throt_prev = get(throttle_cmd)
-        setThrottleIASHoldCmd(tgt_spd_kts, 1, rt_sd)
-    end
-end
-
-function updateMode(v_mode)
-    local avg_ra = (get(ra_pilot) + get(ra_copilot)) / 2
-    local avg_ias = (get(cas_pilot) + get(cas_copilot)) / 2
-    local arm_sts = get(autothr_arm_l)+get(autothr_arm_r)
-
-    if get(L_reverser_deployed) == 1 or get(R_reverser_deployed) == 1 or 
-        get(at_disc) == 1 or arm_sts == 0 then
-        curr_at_mode = AT_MODE_OFF
-        set(spd_hold, 0)
-        set(toga, 0)
-        ra_last = avg_ra
-        return
-    end
-
-    if arm_sts ~= 0 and (avg_ias < get(stall_speed) or avg_ias > get(max_allowable)) then
-        if curr_at_mode == AT_MODE_OFF and avg_ra > 200 then
-            set(spd_hold, 1)
-            return
-        end
-    end
-
-    local flt_dir_off = get(flt_dir_pilot) == 0 and get(flt_dir_copilot) == 0
-
-    if (v_mode < VERT_MODE_FLC_CLB or get(alt_acq) == 1 or 
-        (get(ap_engaged) == 0 and flt_dir_off)) and 
-        (curr_at_mode >= AT_MODE_FLC_RETARD or (curr_at_mode == AT_MODE_HOLD 
-        and get(ap_engaged) == 1)) then
-        set(spd_hold, 1)
-    end
-    if avg_ias <= 50 and arm_sts ~= 0 and get(toga) == 1 and 
-        curr_at_mode ~= AT_MODE_HOLD then
-        curr_at_mode = AT_MODE_THR_REF
-        at_engaged = false
-    elseif avg_ias > 80 and curr_at_mode == AT_MODE_THR_REF then
-        curr_at_mode = AT_MODE_HOLD
-        at_engaged = false
-    elseif (avg_ra > 400 or at_engaged) and v_mode >= VERT_MODE_FLC_CLB and 
-        get(alt_acq) == 0 then
-        if v_mode == VERT_MODE_FLC_CLB then
-            if curr_at_mode ~= AT_MODE_FLC_REF then
-                spd_flc_start_kts = ias_last[1]
-            end
-            curr_at_mode = AT_MODE_FLC_REF
-        else
-            if curr_at_mode ~= AT_MODE_FLC_RETARD and curr_at_mode ~= AT_MODE_HOLD then
-                spd_flc_start_kts = ias_last[1]
-            end
-            if curr_at_mode ~= AT_MODE_HOLD then
-                curr_at_mode = AT_MODE_FLC_RETARD
-            end
-        end
-        set(spd_hold, 0)
-    elseif arm_sts ~= 0 and get(spd_hold) == 1 then
-        if (avg_ra > 400 and (curr_at_mode == AT_MODE_HOLD or 
-            curr_at_mode == AT_MODE_OFF)) or at_engaged then 
-            local vs_avg_fpm = (get(vs_pilot_fpm) + get(vs_copilot_fpm)) / 2
-            if avg_ra < AT_FLARE_ENTRY_FT and ra_last > AT_FLARE_ENTRY_FT 
-                and vs_avg_fpm < 0 then
-                at_flare_begin_ft = getThrottleIdleAltitudeFt(vs_avg_fpm)
-                curr_at_mode = AT_MODE_IAS_HOLD
-            elseif avg_ra < at_flare_begin_ft and ra_last > at_flare_begin_ft then
-                curr_at_mode = AT_MODE_RETARD
-            elseif curr_at_mode ~= AT_MODE_RETARD then
-                curr_at_mode = AT_MODE_IAS_HOLD
-            end
-        end
-    elseif get(spd_hold) == 0 and curr_at_mode == AT_MODE_IAS_HOLD then
-        curr_at_mode = AT_MODE_OFF
-        at_engaged = false
-    elseif arm_sts == 0 then
-        curr_at_mode = AT_MODE_OFF
-        at_engaged = false
-    end
-    ra_last = avg_ra
-end
-
 
 function update()
-    local v_mode = get(curr_vert_mode)
-    local mcp_alt = get(mcp_alt_val)
-    if mcp_alt ~= mcp_alt_last then
-        mcp_alt_last = mcp_alt
-        setThrottleFlcRatio()
+    local dt = clamp(get(period), 0, .25)
+    local speed, height, baro = get(ias), get(ra), get(altitude)
+    local wow = get(ground) ~= 0
+    local flap = get(flaps)
+    local descending = get(vsi) < -50
+    local verticalMode = get(vertical)
+    local inFlch = verticalMode == VERT_MODE_FLC_CLB or verticalMode == VERT_MODE_FLC_DES
+    local acquiring = get(capture) == 1
+    local fdOn = get(fdL) == 1 or get(fdR) == 1
+    local apOn = get(ap) == 1
+    local pressToga, pressSpeed = get(toga) == 1, get(speedRequest) == 1
+    if pressToga then set(toga, 0) end
+    if wow and get(arrival.autoLanding)>=3 then pressToga=false end
+    if pressSpeed then set(speedRequest, 0) end
+    local discDown = get(disconnect) == 1
+    local pressDisc = discDown and not previousDisc
+    previousDisc = discDown
+
+    -- With an airborne load there is no recorded takeoff runway altitude.
+    -- Use radio height for that load until the next ground contact.
+    if wow and speed < 100 then fieldAltitude = baro end
+    local departureHeight = fieldAltitude and baro - fieldAltitude or height
+    if height < 2 and (descending or wow) then
+        landingTime = landingTime + dt
+    elseif height > 5 then
+        landingTime = 0
     end
-    updateMode(v_mode)
-    if curr_at_mode ~= AT_MODE_IAS_HOLD then
-        ias_last[1] = (get(cas_pilot) + get(cas_copilot)) / 2
-        ias_last[2] = (get(cas_pilot) + get(cas_copilot)) / 2
-        gs_last[1] = get(gs_dref)
-        gs_last[2] = get(gs_dref)
+
+    if dt > 0 and previousSpeed then
+        local acceleration = (speed - previousSpeed) / dt
+        speedTrend = speedTrend + (acceleration - speedTrend) * (1 - math.exp(-dt / 1.5))
     end
-    if curr_at_mode == AT_MODE_IAS_HOLD then
-        setThrottleIASHoldCmd(get(tgt_ias), 1, 0)
-        setThrottleIASHoldCmd(get(tgt_ias), 1, 1)
-    elseif curr_at_mode == AT_MODE_RETARD then
-        setThrottleRetardCmd(0)
-        setThrottleRetardCmd(1)
-    elseif curr_at_mode == AT_MODE_THR_REF then
-        setThrottleRefCmd(0)
-        setThrottleRefCmd(1)
-    elseif curr_at_mode >= AT_MODE_FLC_RETARD then
-        setThrottleFlcCmd(v_mode, 0)
-        setThrottleFlcCmd(v_mode, 1)
+    previousSpeed = speed
+
+    local eligible, atIdle, moved, reversing = 0, true, false, false
+    local enabled = {}
+    local servoFailed = get(failed) == 6
+    for side = 1, 2 do
+        local lever = get(cmd, side)
+        local input = get(hardware, side)
+        local armed = get(arm[side]) == 1
+        enabled[side] = armed and get(running, side) == 1 and not servoFailed
+        if enabled[side] then
+            eligible = eligible + side
+            atIdle = atIdle and lever <= .005
+            local origin = hardwareAtEngagement[side]
+            moved = moved or origin ~= nil and math.abs(input - origin) > .035
+        end
+        reversing = reversing or lever < -.01 or get(reverse, side) > .01
     end
-    set(autothr_mode_dr, curr_at_mode)
+
+    if wow or departureHeight >= 400 then selectionInhibited = false end
+    if wow and not takeoff and speed >= 50 then selectionInhibited = true end
+    if not wow and takeoff and height > 1500 then takeoff = false end
+
+    local approach = not wow and not takeoff and flap >= .5
+    local speedMin = get(stall)
+    local selectionAllowed = not selectionInhibited and (not wow or speed < 50)
+    local canEngageFlch = inFlch and not wow and not acquiring and selectionAllowed
+        and (not takeoff or departureHeight >= 400)
+    local newFlch = canEngageFlch and (not flchAvailable or verticalMode ~= previousVertical)
+    local protection = mode == AT_MODE_OFF and not wow and not inFlch
+        and not takeoff and not ga and speedMin > 0 and speed > 0 and speed <= speedMin + 5
+        and (approach and height > 100 or not approach and departureHeight >= 400)
+    local belowRating = false
+    for side = 1, 2 do
+        belowRating = belowRating or enabled[side] and get(n1, side) < servoLimit(side) - 1
+    end
+    slowTime = protection and belowRating and slowTime + dt or 0
+
+    local vcmd=verticalMode>=8 and verticalMode<=10 and get(vnavAT.thrust) or 0
+    if vcmd==0 then vnavAT.inhibit=false end
+    if vcmd~=vnavAT.last then vnavAT.held=false end
+    if pressDisc and vcmd>0 then vnavAT.inhibit=true end
+    local previousMode = mode
+    local landingOverride = mode == AT_MODE_RETARD and moved
+    if (pressDisc and not (protectedSpeed and speed <= speedMin + 5))
+        or eligible == 0 or reversing or landingOverride then
+        if mode ~= AT_MODE_OFF then
+            if not reversing then set(caution, 1) end
+        elseif pressDisc then
+            set(caution, 0)
+        end
+        mode = AT_MODE_OFF
+        takeoff, ga, flchHold, protectedSpeed = false, false, false, false
+        slowTime = 0
+    elseif pressToga and wow and not ga and speed < 50 and flap > .01 then
+        mode = AT_MODE_THR_REF
+        takeoff, ga, flchHold, protectedSpeed = true, false, false, false
+        set(caution, 0)
+    elseif pressToga and not wow and get(ratingMode) == 1 and not ga
+        and (takeoff or selectionAllowed) then
+        mode = AT_MODE_THR_REF
+        takeoff, flchHold, protectedSpeed = true, false, false
+        set(caution, 0)
+    elseif pressToga and not wow and selectionAllowed and landingTime < 3
+        and (flap > .01 or ga or get(gs) == 2 or get(arrival.approachGS)==2 or get(arrival.releasedGS)==1) and not takeoff then
+        mode = ga and AT_MODE_THR_REF or AT_MODE_GA_THR
+        ga, takeoff, flchHold, protectedSpeed = true, false, false, false
+        set(caution, 0)
+    elseif get(arrival.autoIdle)==1 and apOn and (mode==AT_MODE_IAS_HOLD or mode==AT_MODE_RETARD) then
+        mode=AT_MODE_RETARD
+        protectedSpeed=false
+    elseif wow and takeoff and mode == AT_MODE_THR_REF and speed >= 80 then
+        mode = AT_MODE_HOLD
+    elseif pressSpeed and selectionAllowed and (not wow or takeoff) then
+        mode = AT_MODE_IAS_HOLD
+        takeoff, ga, flchHold, protectedSpeed = false, false, false, false
+        set(caution, 0)
+    elseif wow and not takeoff and not ga and mode == AT_MODE_IAS_HOLD then
+        mode = AT_MODE_OFF
+        ga, flchHold, protectedSpeed = false, false, false
+    elseif slowTime >= 1 then
+        mode = AT_MODE_IAS_HOLD
+        protectedSpeed = true
+        set(caution, 0)
+    elseif not wow and not apOn and not fdOn and previousFD and mode ~= AT_MODE_OFF
+        and (not takeoff or departureHeight >= 400) and mode ~= AT_MODE_RETARD then
+        mode = AT_MODE_IAS_HOLD
+        takeoff, ga, flchHold = false, false, false
+    elseif vcmd>0 and not vnavAT.inhibit and not wow and not ga then
+        takeoff,flchHold,protectedSpeed=false,false,false
+        if vcmd==1 then mode=AT_MODE_THR_REF
+        elseif vcmd==2 then mode=AT_MODE_IAS_HOLD
+        elseif vcmd==4 then mode=AT_MODE_FLC_REF
+        else
+            if vnavAT.last==vcmd and (moved or atIdle) then vnavAT.held=true end
+            mode=vnavAT.held and AT_MODE_HOLD or AT_MODE_FLC_RETARD
+        end
+        if vnavAT.last==0 then set(caution,0) end
+    elseif vnavAT.last>0 and vcmd==0 and not newFlch and mode~=AT_MODE_OFF and not ga then
+        mode=AT_MODE_IAS_HOLD
+    elseif newFlch then
+        mode = verticalMode == VERT_MODE_FLC_CLB and AT_MODE_FLC_REF or AT_MODE_FLC_RETARD
+        takeoff, ga, flchHold, protectedSpeed = false, false, false, false
+        set(caution, 0)
+    elseif (mode == AT_MODE_FLC_REF or mode == AT_MODE_FLC_RETARD or flchHold)
+        and (acquiring or not inFlch) then
+        mode = AT_MODE_IAS_HOLD
+        flchHold = false
+    elseif (mode == AT_MODE_FLC_REF or mode == AT_MODE_FLC_RETARD)
+        and (moved or mode == AT_MODE_FLC_RETARD and atIdle) then
+        mode = AT_MODE_HOLD
+        flchHold = true
+    elseif approach and not apOn and descending and height <= 25 and mode == AT_MODE_IAS_HOLD then
+        mode = AT_MODE_RETARD
+        protectedSpeed = false
+    end
+
+    vnavAT.last=vcmd
+    local activeSide = mode ~= AT_MODE_OFF and eligible or 0
+    local drive = mode ~= AT_MODE_HOLD and activeSide or 0
+    local watchesLevers = mode == AT_MODE_FLC_REF or mode == AT_MODE_FLC_RETARD or mode == AT_MODE_RETARD
+    if not watchesLevers or mode ~= previousMode then
+        for side = 1, 2 do hardwareAtEngagement[side] = get(hardware, side) end
+    end
+    local displayMode = mode == AT_MODE_FLC_RETARD and AT_MODE_RETARD or mode
+    if displayMode ~= AT_MODE_OFF and (displayMode ~= get(modeOutput) or activeSide ~= get(sideOutput)) then
+        boxTime = 10
+    else
+        boxTime = math.max(0, boxTime - dt)
+    end
+    set(modeOutput, displayMode)
+    set(sideOutput, activeSide)
+    set(boxOutput, displayMode ~= AT_MODE_OFF and boxTime > 1e-6 and 1 or 0)
+    set(servoOutput, drive)
+    set(gaActive, ga and 1 or 0)
+    set(speedActive, mode == AT_MODE_IAS_HOLD and 1 or 0)
+
+    local speedTarget = protectedSpeed and math.max(get(maneuver), speedMin + 10, get(selectedSpeed))
+        or get(selectedSpeed)
+    if vcmd>0 and not vnavAT.inhibit and not protectedSpeed then speedTarget=get(vnavAT.target) end
+    if get(maxSpeed) >= 80 then speedTarget = math.min(speedTarget, get(maxSpeed)) end
+    local sumLimit, sumStep = 0, 0
+    for side = 1, 2 do
+        local limit = servoLimit(side)
+        sumLimit = sumLimit + limit
+        if enabled[side] and drive ~= 0 and dt > 0 then
+            local lever = get(cmd, side)
+            local n1Error = limit - get(n1, side)
+            local rate = .025 * n1Error
+            if vcmd==4 and mode==AT_MODE_FLC_REF and not vnavAT.inhibit then
+                -- Reduced thrust before path intercept. Trim for the FMC speed
+                -- instead of driving to idle for a shallow early descent.
+                rate = math.min(.005 * (speedTarget - speed) - .035 * speedTrend, rate)
+            elseif mode == AT_MODE_RETARD or mode == AT_MODE_FLC_RETARD then
+                rate = -.22
+            elseif mode == AT_MODE_IAS_HOLD and speedTarget > 40 then
+                rate = math.min(.007 * (speedTarget - speed) - .04 * speedTrend, rate)
+            elseif mode == AT_MODE_IAS_HOLD then
+                rate = 0
+            elseif mode == AT_MODE_FLC_REF then
+                local targetVsi = math.max(0, (get(mcpAltitude) - baro) / 2)
+                rate = math.min((targetVsi - get(vsi)) * .00018, rate)
+            elseif mode == AT_MODE_GA_THR then
+                rate = math.min((2000 - get(vsi)) * .00018, rate)
+            end
+            local step = clamp(rate, -.22, .22) * dt
+            set(cmd, clamp(lever + step, 0, 1), side)
+            sumStep = sumStep + step
+        end
+    end
+    set(n1Limit, sumLimit / 2)
+    set(debugCommand, sumStep)
+    previousFD, previousVertical, flchAvailable = fdOn, verticalMode, canEngageFlch
 end

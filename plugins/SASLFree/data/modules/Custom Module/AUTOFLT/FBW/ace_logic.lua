@@ -8,6 +8,7 @@
 
 include("misc_tools.lua")
 include("constants.lua")
+include("controls.lua")
 include("thrust_asym_comp.lua")
 
 --Cockpit controls
@@ -107,7 +108,7 @@ pfc_stab_trim_operative = globalPropertyi("Strato/777/fctl/databus/stab_trim_op"
 --PFC input
 fbw_trim_speed = globalPropertyf("Strato/777/fctl/trs")
 --PFC output
-ap_engaged = globalPropertyi("Strato/777/mcp/ap_on", 0)
+ap_engaged = globalPropertyi("Strato/777/afds/engaged")
 fbw_mode = globalProperty("Strato/777/fctl/pfc/mode")
 pfc_roll_command = globalPropertyf("Strato/777/fctl/pfc/roll")
 pfc_elevator_command = globalPropertyf("Strato/777/fctl/pfc/elevator")
@@ -179,10 +180,16 @@ function getPosition(v, neutral, r1, r2)
     end
 end
 
+-- RAT check valve supplies center primary flight control actuators only.
+local pfcsSupply=globalPropertyi("Strato/777/hydraulics/flight_control_pressure")
+local shutoff=globalPropertyia("Strato/777/hydraulics/flight_control_closed")
 function Control_surface:isHydLow()
     local max_psi = 0
     for i, v in ipairs(self.hyd_sys) do
         local tmp = get(hyd_pressure, v)
+        if v==2 then tmp=math.max(tmp,get(pfcsSupply)) end
+        local tail=self.mode==pcu_elevator or self.mode==pcu_rudder
+        if get(shutoff,2*v-(tail and 1 or 0))==1 then tmp=0 end
         if tmp > max_psi then
             max_psi = tmp
         end
@@ -193,12 +200,16 @@ function Control_surface:isHydLow()
     return false
 end
 
+local electricalReady=globalPropertyf("Strato/777/electrical/ready")
+local flightDC=globalPropertyfa("Strato/777/electrical/flight_dc")
+local aceSupply={1,1,2,3} -- L1, L2, C, R
 function Control_surface:isOperational()
     local n_failed = 0
     local idx_last = 1
     for i, v in ipairs(self.aces) do
         local tmp = get(ace_fail, v)
-        if tmp == 1 then
+        local dead=get(electricalReady)==1 and get(flightDC,aceSupply[v])<18
+        if tmp == 1 or dead then
             n_failed = n_failed + 1
         end
         idx_last = i
@@ -269,28 +280,25 @@ function sendFLTdata()
     end
 end
 
-function SetSpeedbrkHandle(avg_cas, ext_cmd, hyd_sys_C_press, fctl_mode, lmw_past, rmw_past) --this is just some code for the speedbrake handle
-    local all_onground = get(nw_onground) == 1 and get(lmw_onground) == 1 and get(rmw_onground) == 1
-    local rev_deployed = get(L_reverser_deployed) == 1 or get(R_reverser_deployed) == 1
-    local arm_mode_ext_cmd = ext_cmd
-    if get(lmw_onground) * get(rmw_onground) == 1 and lmw_past * rmw_past == 0 then
-        if get(spoiler_handle) < 0 then
-            arm_mode_ext_cmd = 1
-        end
+local speedLevers=globalPropertyfa("sim/cockpit2/engine/actuators/throttle_jet_rev_ratio")
+function SetSpeedbrkHandle(avg_cas,ext_cmd,pressure,mode,priorL,priorR)
+    local l,r=get(lmw_onground),get(rmw_onground)
+    local h=get(spoiler_handle)
+    local left,right=get(speedLevers,1),get(speedLevers,2)
+    local ground=l==1 and r==1
+    local reverse=get(L_reverser_deployed)==1 or get(R_reverser_deployed)==1 or math.min(left,right)<-.01
+    local idle=math.max(left,right)<=.05
+    local takeoff=math.max(left,right)>.65
+    local k=controlBit(ground)+2*controlBit(mode==1)+4*controlBit(pressure>1200)+8*controlBit(h<0)
+        +16*controlBit(idle)+32*controlBit(reverse)+64*controlBit(takeoff)+128*controlBit(h>0)
+    local cmd=0
+    if mode==1 and pressure>1200 then
+        if takeoff and h>0 and not reverse then cmd=2
+        elseif ground and (reverse or h<0 and idle) then cmd=1 end
     end
-    if all_onground or get(lmw_onground) * get(rmw_onground) == 1 then
-	    if rev_deployed and hyd_sys_C_press > 1200 and fctl_mode == 1 then --conditions for deployment
-	    	set(spoiler_handle, 1)
-            arm_mode_ext_cmd = 0
-	    elseif get(throttle_pos) > 0.5 and get(spoiler_handle) > 0.3 then --automatic retraction when too much thrust is applied
-	    	set(spoiler_handle, 0)
-            arm_mode_ext_cmd = 0
-	    end
-    end
-    if get(throttle_pos) > 0.2 or avg_cas <= 100 or get(spoiler_handle) >= 0 then
-        arm_mode_ext_cmd = 0
-    end
-    return {get(lmw_onground), get(rmw_onground), arm_mode_ext_cmd}
+    cmd=controlResult(2,k,cmd)
+    if cmd~=0 then set(spoiler_handle,cmd==1 and 1 or 0) end
+    return {l,r,0}
 end
 
 function GetFBWAilRatio(fctl_mode, avg_alt, avg_cas, flap_pos)
@@ -504,7 +512,7 @@ function UpdateSpoilers(avg_cas, spoilers, sp_fail_drefs, sp_cmd_dref, special_c
     SetSpoilerCmd(sp_main_avail, sp_cmd_dref, pcu_sp, cmd_main_L, cmd_main_R, SPOILER_1_5, SPOILER_10_14)
     SetSpoilerCmd(sp_69_avail, sp_cmd_dref, pcu_sp, cmd_67, cmd_89, SPOILER_6, SPOILER_9)
     SetSpoilerCmd(sp_78_avail, sp_cmd_dref, pcu_sp, cmd_67, cmd_89, SPOILER_7, SPOILER_8)
-    SetSpoilerCmd(sp_sec_avail, sp_cmd_dref, pcu_sp, cmd_sec_L, cmd_sec_R, SPOILER_4, SPOILER_11)
+    SetSpoilerCmd(sp_sec_avail and get(fbw_mode)==1, sp_cmd_dref, pcu_sp, cmd_sec_L, cmd_sec_R, SPOILER_4, SPOILER_11)
 end
 
 function UpdateRoll(avg_cas, avg_alt, ail_L, ail_R, flp_L, flp_R, special_cmd)
@@ -536,13 +544,14 @@ function UpdateRoll(avg_cas, avg_alt, ail_L, ail_R, flp_L, flp_R, special_cmd)
     end
 end
 
+local landingState=globalPropertyf("Strato/777/afds/land/phase")
 function UpdateYaw(rudder)
     local avg_tas = (get(tas_pilot) + get(tas_copilot)) / 2
     local rud_ratio = GetRudderRatio(avg_tas, get(flaps)) * 0.5
     local rud_neutral = lim((get(rud_trim_auto) + get(rud_trim_man)) * rud_ratio / 27, rud_ratio, -rud_ratio)
     local yaw_cmd = 0
     local rud_fail = RudderFailHandler
-    if get(fbw_mode) < 3 and get(on_ground) == 0 then
+    if get(fbw_mode) < 3 and (get(on_ground)==0 or (get(landingState)>=3 and get(ap_engaged)==1)) then
         yaw_cmd = get(pfc_rudder_command)
     else
         yaw_cmd = get(yoke_heading_ratio)
@@ -574,6 +583,12 @@ function UpdatePitch(elev_L, elev_R)
         elevator_cmd_direct = getPosition(-get(yoke_pitch_ratio), 0, upper_ratio, lower_rato)
     end
     elevator_cmd = pfc_coeff * elevator_cmd_pfc + (1 - pfc_coeff) * elevator_cmd_direct
+    -- After main wheel contact the PFC databus goes to ground mode.
+    -- Remove residual nose-up demand and ease the nose down until contact.
+    if get(landingState)==4 and get(ap_engaged)==1 and get(fbw_mode)==1 then
+        local attitude=(get(pitch_pilot)+get(pitch_copilot))/2
+        elevator_cmd=get(nw_onground)==1 and 0 or lim(attitude*.8,5,0)
+    end
     elev_L:setCmd(ace_elevator, ace_elevator_fail_L, elevator_cmd, 1, ElevatorFailHandler)
     elev_R:setCmd(ace_elevator, ace_elevator_fail_R, elevator_cmd, 2, ElevatorFailHandler)
 end

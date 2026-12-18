@@ -158,7 +158,7 @@ B777CMD_ap_on = find_command("Strato/777/commands/mcp/otto_on")
 B777CMD_disco_bar = find_command("Strato/777/commands/mcp/otto_off")
 B777CMD_ap_disengage = find_command("Strato/777/commands/yoke/otto_disc")     -- yoke disengage button; TODO
 
-B777DR_ap_spdHld_sw = find_dataref("Strato/777/mcp/spd_hold")
+B777DR_ap_spdHld_sw = find_dataref("Strato/777/mcp/at_spd_request")
 B777DR_ap_flch_sw   = find_dataref("Strato/777/mcp/flch")
 B777DR_ap_altHld_sw = find_dataref("Strato/777/mcp/althold")
 B777DR_ap_vsHld_sw  = find_dataref("Strato/777/mcp/vshold")
@@ -242,10 +242,12 @@ function B777_ap_engage_switch_2_CMDhandler(phase, duration)   -- A/P ENGAGE BUT
    end
 end
 
+dofile("approach.lua")
+
 function B777_ap_loc_switch_CMDhandler(phase, duration)        -- A/P LOCALIZER BUTTON
    if phase == 0 then
       B777DR_mcp_button_target[3] = 1
-      --simCMD_ap_loc:once()
+      AF_press(1)
    elseif phase == 2 then
       B777DR_mcp_button_target[3] = 0
    end
@@ -254,15 +256,31 @@ end
 function B777_ap_app_switch_CMDhandler(phase, duration)        -- A/P APPROACH BUTTON
    if phase == 0 then
       B777DR_mcp_button_target[4] = 1
-      --simCMD_ap_approach:once()
+      AF_press(2)
    elseif phase == 2 then
       B777DR_mcp_button_target[4] = 0
    end
 end
 
+simDR_vnGround=find_dataref("sim/flightmodel/failures/onground_any")
+simDR_vnCas=find_dataref("sim/cockpit2/gauges/indicators/airspeed_kts_pilot")
+VN_select=find_dataref("Strato/777/afds/vnav/request")
+VN_cancel=find_dataref("Strato/777/afds/vnav/cancel")
+VN_intervene=find_dataref("Strato/777/afds/vnav/intervene")
+VN_speed=find_dataref("Strato/777/afds/vnav/open")
+function VN_alt_cmd(phase)
+    if phase==0 then VN_intervene=(VN_intervene+1)%65536 end
+end
+function VN_speed_cmd(phase)
+    if phase==0 then VN_speed=(VN_speed+1)%65536 end
+end
+VN_alt_button=deferred_command("Strato/B777/button_switch/mcp/ap/alt_intervene","Altitude intervention",VN_alt_cmd)
+VN_speed_button=deferred_command("Strato/B777/button_switch/mcp/ap/spd_intervene","Speed intervention",VN_speed_cmd)
 function B777_ap_altHold_switch_CMDhandler(phase, duration)    -- A/P ALTITUDE HOLD BUTTON
    if phase == 0 then
       B777DR_mcp_button_target[5] = 1
+      VN_cancel=(VN_cancel+1)%65536
+      AF_press(4)
       B777DR_ap_altHld_sw = 1
       B777DR_ap_vsHld_sw = 0
       B777DR_ap_flch_sw = 0
@@ -274,6 +292,8 @@ end
 function B777_ap_vs_switch_CMDhandler(phase, duration)         -- A/P VERTICAL SPEED BUTTON
    if phase == 0 then
       B777DR_mcp_button_target[6] = 1
+      VN_cancel=(VN_cancel+1)%65536
+      AF_press(4)
       B777DR_ap_vsHld_sw = 1
       B777DR_ap_altHld_sw = 0
       B777DR_ap_flch_sw = 0
@@ -285,6 +305,8 @@ end
 function B777_ap_hdgHold_switch_CMDhandler(phase, duration)    -- A/P HEADING HOLD BUTTON
    if phase == 0 then
       B777DR_mcp_button_target[7] = 1
+      LN_cancel=(LN_cancel+1)%65536
+      AF_press(3)
       B777DR_ap_hdgHld_sw = 1
       B777DR_ap_hdgSel_sw = 0
    elseif phase == 2 then
@@ -295,6 +317,8 @@ end
 function B777_ap_hdgSel_switch_CMDhandler(phase, duration)     -- A/P HEADING SELECT BUTTON
    if phase == 0 then
       B777DR_mcp_button_target[8] = 1
+      LN_cancel=(LN_cancel+1)%65536
+      AF_press(3)
       B777DR_ap_hdgSel_sw = 1
       B777DR_ap_hdgHld_sw = 0
    elseif phase == 2 then
@@ -302,10 +326,12 @@ function B777_ap_hdgSel_switch_CMDhandler(phase, duration)     -- A/P HEADING SE
    end
 end
 
+LN_select=find_dataref("Strato/777/afds/lnav/request")
+LN_cancel=find_dataref("Strato/777/afds/lnav/cancel")
 function B777_ap_lnav_switch_CMDhandler(phase, duration)       -- A/P LNAV BUTTON
    if phase == 0 then
       B777DR_mcp_button_target[9] = 1
-      --simCMD_ap_lnav:once()
+      LN_select=(LN_select+1)%65536
    elseif phase == 2 then
       B777DR_mcp_button_target[9] = 0
    end
@@ -314,7 +340,8 @@ end
 function B777_ap_vnav_switch_CMDhandler(phase, duration)       -- A/P  VNAV BUTTON
    if phase == 0 then
       B777DR_mcp_button_target[10] = 1
-      --simCMD_ap_fms_vnav:once()
+      VN_select=(VN_select+1)%65536
+      if AF_state==3 then AF_press(2) end
    elseif phase == 2 then
       B777DR_mcp_button_target[10] = 0
    end
@@ -323,6 +350,8 @@ end
 function B777_ap_flch_switch_CMDhandler(phase, duration)       -- A/P FLCH (LEVEL CHANGE) BUTTON
    if phase == 0 then
       B777DR_mcp_button_target[11] = 1
+      VN_cancel=(VN_cancel+1)%65536
+      AF_press(4)
       B777DR_ap_flch_sw = 1
       B777DR_ap_altHld_sw = 0
       B777DR_ap_vsHld_sw = 0
@@ -340,16 +369,17 @@ end
 
 function B777_autothrottle_spd_switch_CMDhandler(phase, duration)
    if phase == 0 then
-      B777DR_ap_spdHld_sw = 1-B777DR_ap_spdHld_sw
+      B777DR_ap_spdHld_sw = 1
       B777DR_mcp_button_target[16] = 1
    elseif phase == 2 then
       B777DR_mcp_button_target[16] = 0
    end
 end
 
+switchClimb=find_dataref("Strato/777/controls/clb_request")
 function B777_autothrottle_clbcon_switch_CMDhandler(phase, duration)
    if phase == 0 then
-      --simCMD_at_clbcon:once()
+      switchClimb=(switchClimb+1)%65536
       B777DR_mcp_button_target[17] = 1
    elseif phase == 2 then
       B777DR_mcp_button_target[17] = 0
@@ -381,7 +411,10 @@ end
 function B777_ctr1_toga_CMDhandler(phase, duration)
    if phase == 0 then
       B777_ctr1_button_target[2] = 1
+      if simDR_vnGround==0 or simDR_vnCas>=80 then VN_cancel=(VN_cancel+1)%65536 end
       B777DR_ap_toga_sw = 1
+      LN_cancel=(LN_cancel+1)%65536
+      AF_press(5)
    elseif phase == 2 then
       B777_ctr1_button_target[2] = 0
    end
@@ -526,6 +559,7 @@ end
 --function aircraft_unload()
 
 function flight_start()
+   AF_start()
 	if simDR_startup_running == 1 then
 		B777DR_ovhd_ctr_button_target[1] = 1
       B777DR_ovhd_aft_button_target[1] = 1
@@ -540,6 +574,7 @@ end
 --function before_physics()
 
 function after_physics()
+   AF_update(SIM_PERIOD)
    --refreshDrs() -- not sure if this actually does anything
    B777DR_cockpit_door_pos = utils.animate(B777DR_cockpit_door_target, B777DR_cockpit_door_pos, 3)
 
@@ -585,16 +620,16 @@ function after_physics()
       B777DR_hyd_demand_switch_pos[i] = utils.animate(B777DR_demand_hyd_pump_sw[i], B777DR_hyd_demand_switch_pos[i], 20)
    end
 
-   for i = 0, 5 do
+   for i = 0, 4 do
       B777DR_ovhd_ctr_cover_positions[i] = utils.animate(B777DR_ovhd_ctr_cover_target[i], B777DR_ovhd_ctr_cover_positions[i], 15)
    end
-   for i = 0, 6 do
+   for i = 0, 5 do
          B777DR_ovhd_aft_cover_positions[i] = utils.animate(B777DR_ovhd_aft_cover_target[i], B777DR_ovhd_aft_cover_positions[i], 15)
    end
-   for i = 0, 5 do
+   for i = 0, 4 do
       B777DR_main_cover_positions[i] = utils.animate(B777DR_main_cover_target[i], B777DR_main_cover_positions[i], 15)
    end
-   for i = 0, 4 do
+   for i = 0, 3 do
       B777DR_ctr_cover_positions[i] = utils.animate(B777DR_ctr_cover_target[i], B777DR_ctr_cover_positions[i], 15)
    end
 

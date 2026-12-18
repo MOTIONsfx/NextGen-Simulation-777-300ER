@@ -57,7 +57,22 @@ function UpdateMode(mode_table)
     return mode_out
 end
 
+local ready=globalPropertyf("Strato/777/electrical/ready")
+local supply=globalPropertyf("Strato/777/electrical/tcas_power")
+local xpdr=globalPropertyi("sim/cockpit2/radios/actuators/transponder_mode")
+local xpdrMap={[2]=TCAS_SW_ALT_OFF,[3]=TCAS_SW_ALT_ON,[6]=TCAS_SW_TA_ONLY,[7]=TCAS_SW_TA_RA}
+local lastMode
 function update()
+    local mode=get(xpdr)
+    if mode~=lastMode then
+        if mode~=0 or lastMode then set(tcas_mode_switch,xpdrMap[mode] or TCAS_SW_STDBY) end
+        lastMode=mode
+    end
+    if get(ready)==1 and get(supply)==0 then
+        set(tcas_mode_actual,TCAS_OFF)
+        tcas_mode_past=TCAS_OFF
+        return
+    end
     tcas_mode = UpdateMode(tcas_sw_modes)
     if tcas_mode_past ~= tcas_mode then
         mode_time = get(time_elapsed_sec)

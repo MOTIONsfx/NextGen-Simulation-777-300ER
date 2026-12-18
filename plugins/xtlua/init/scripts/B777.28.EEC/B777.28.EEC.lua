@@ -49,3 +49,25 @@ B777CMD_ign_2_sel_down                            = deferred_command("Strato/777
 --*************************************************************************************--
 
 
+
+deferred_dataref("Strato/777/engines/rating_mode", "number")
+deferred_dataref("Strato/777/engines/rating_in_table", "number")
+deferred_dataref("Strato/777/engines/lrc_n1", "number")
+
+deferred_dataref("Strato/777/engines/to_n1","number")
+deferred_dataref("Strato/777/engines/ga_n1","number")
+
+deferred_dataref("Strato/777/native/v1/start_in","array[2]")
+deferred_dataref("Strato/777/native/v1/start_out","array[2]")
+deferred_dataref("Strato/777/engines/start_fault","array[2]")
+deferred_dataref("Strato/777/engines/start_phase","array[2]")
+deferred_dataref("Strato/777/engines/start_attempt","array[2]")
+deferred_dataref("Strato/777/engines/igniters","array[2]")
+deferred_dataref("Strato/777/engines/auto_off","number")
+deferred_dataref("Strato/777/engines/reduction_ft","number")
+deferred_dataref("Strato/777/engines/clb_n1","number")
+deferred_dataref("Strato/777/native/v1/controls_in","array[3]")
+deferred_dataref("Strato/777/native/v1/controls_out","array[3]")
+
+deferred_dataref("Strato/777/engines/n1_red","array[2]")
+deferred_dataref("Strato/777/engines/egt_band","array[2]")

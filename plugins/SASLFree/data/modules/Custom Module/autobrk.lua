@@ -8,6 +8,7 @@
 
 include("misc_tools.lua")
 include("constants.lua")
+include("controls.lua")
 
 brk_kp = createGlobalPropertyf("Strato/777/autobrk_dbg/kp", -0.0012)
 brk_ki = createGlobalPropertyf("Strato/777/autobrk_dbg/ki", 0.000)
@@ -40,155 +41,68 @@ abrk_err_last = 0
 abrk_tgt_cr = 0
 abrk_decel_kt_sec = {-2, -2.9, -3.6, -4.4, -5, -6}
 
-abrk_mode_cr = ABRK_MD_DISARM
-abrk_mode_pr = ABRK_MD_DISARM
-
-abrk_sw_pos_last = ABRK_MD_OFF
-abrk_time = ABRK_MD_OFF
-abrk_sw_pos_cr = ABRK_MD_OFF
-
-gs_last_kts = 0
-brk_apply = 0
-brk_wait = 0
-abrk_fail = 0
-sp_last = 0
-gear_lvr_last = 0
-
-function resetAutoBrk()
-    abrk_err_last = 0
-    abrk_tgt_cr = 0
-    brk_apply = 0
-end
-
-function updateAutoBrkTgt(gs_decel_kts, tgt_decel_kts, f_time)
-    if f_time == 0 then
-        return 0
-    end
-    local err_kt = tgt_decel_kts-gs_decel_kts
-    local delta = err_kt * get(brk_kp) + (err_kt-abrk_err_last) * get(brk_kd) / f_time
-    abrk_tgt_cr = abrk_tgt_cr + delta
-    abrk_err_last = err_kt
-    abrk_tgt_cr = math.max(0, abrk_tgt_cr)
-    abrk_tgt_cr = math.min(1, abrk_tgt_cr)
-    set(brk_err, err_kt)
-    set(abrk_tgt_decel, tgt_decel_kts)
-end
-
-function getDecelCmd(pitch_deg)
-    if brk_apply == 0 or brk_wait == 1 then
-        return 0
-    end
-    if abrk_mode_cr <= ABRK_MD_DISARM and abrk_mode_cr ~= ABRK_MD_RTO then
-        return 0
-    end
-    if pitch_deg > 1 and abrk_mode_cr == ABRK_MD_MAX then
-        return abrk_decel_kt_sec[ABRK_MD_4]
-    end
-    if abrk_mode_cr == ABRK_MD_RTO then
-        return abrk_decel_kt_sec[6]
-    end
-    return abrk_decel_kt_sec[abrk_mode_cr]
-end
-
-function updateWait(gnd_l, gnd_r, thr_pos)
-    if (gnd_l == 1 or gnd_r == 1) and 
-    (abrk_mode_pr == ABRK_MD_DISARM or abrk_mode_pr == ABRK_MD_OFF)
-    and abrk_mode_cr ~= ABRK_MD_DISARM and abrk_mode_cr ~= ABRK_MD_OFF then
-        brk_wait = 1
-        return
-    end
-
-    if gnd_l == 0 and gnd_r == 0 then
-        brk_wait = 0
-    elseif thr_pos < ABRK_THR_DISARM_MIN and gs_last_kts > ABRK_RTO_LIM_KTS 
-    and abrk_mode_cr == ABRK_MD_RTO then
-        brk_wait = 0
-    end
-end
-
-function updateFail()
-    if get(autobrk_fail) == 1 or get(sys_C_press) < ABRK_SYS_C_MIN_PSI then
-        abrk_fail = 1
-    else
-        abrk_fail = 0
-    end
-end
-
-function updateMode(gnd_l, gnd_r, gear_lvr, abrk_pos, thr_pos)
-    updateFail()
-    if abrk_mode_cr == ABRK_MD_OFF and abrk_pos == abrk_mode_cr then
-        return
-    end
-    
-    if abrk_fail == 1 and abrk_pos ~= ABRK_MD_OFF then
-        abrk_mode_cr = ABRK_MD_DISARM
-        return
-    end
-    updateWait(gnd_l, gnd_r, thr_pos)
-    abrk_mode_pr = abrk_mode_cr
-    local is_raised = 0
-    if gear_lvr < gear_lvr_last then
-        is_raised = 1
-    end
-    if is_raised == 1 and (abrk_mode_cr > ABRK_MD_DISARM or abrk_mode_cr == ABRK_MD_RTO) then
-        abrk_mode_cr = ABRK_MD_OFF
-        return
-    end
-    if brk_wait == 0 and brk_apply == 1 and 
-    ((get(man_brakes_L)+get(man_brakes_R)) / 2 > 0.1 or thr_pos > ABRK_THR_DISARM_MIN
-    or get(spoiler_handle) < SB_THRESH and sp_last >= SB_THRESH) then
-        abrk_mode_cr = ABRK_MD_DISARM
-        return
-    end
-    abrk_mode_cr = math.min(abrk_pos, ABRK_MD_MAX)
-    if abrk_mode_cr ~= ABRK_MD_DISARM and abrk_mode_cr ~= ABRK_MD_OFF 
-    and gnd_l == 1 and gnd_r == 1 and brk_wait == 0 then
-        brk_apply = 1
-    else
-        brk_apply = 0
-    end
-    gear_lvr_last = gear_lvr
-end
-
-function updateAutoBrk(gs_decel_kts, f_time)
-    updateMode(get(lmw_onground), get(rmw_onground), get(gear_lever), abrk_sw_pos_cr, get(throttle_pos))
-    if abrk_mode_cr > ABRK_MD_DISARM or abrk_mode_cr == ABRK_MD_RTO then
-        if brk_apply == 1 then
-            local cmd = getDecelCmd(get(t_theta))
-            updateAutoBrkTgt(gs_decel_kts, cmd, f_time)
-        else
-            abrk_tgt_cr = 0
-        end
-    else
-        resetAutoBrk()
-    end
-end
-
-
+local pressure=globalPropertyiae("Strato/777/hydraulics/press",3)
+local levers=globalPropertyfa("sim/cockpit2/engine/actuators/throttle_jet_rev_ratio")
+local wheels=globalPropertyfa("sim/flightmodel2/gear/tire_rotation_speed_rad_sec")
+local skidFailure=createGlobalPropertyi("Strato/777/failures/gear/normal_antiskid",0)
+local inertialFailure=createGlobalPropertyi("Strato/777/failures/gear/inertial_speed",0)
+local wasAirborne,armed,rtoLock=false,false,false
+local acceleration,previousSpeed,wasActive,lastHandle=0,nil,false,0
+local lastMode=ABRK_MD_OFF
 function update()
-    if get(c_time) > abrk_time+ABRK_SW_DELAY_SEC then
-        abrk_sw_pos_cr = abrk_sw_pos_last
+    local dt=get(f_time)
+    if dt<=0 then return end
+    local gs=get(ground_speed_mps)*MPS_TO_KTS
+    local a=(gs-(previousSpeed or gs))/dt
+    previousSpeed=gs
+    acceleration=acceleration+(math.max(-20,math.min(20,a))-acceleration)*dt/(dt+.2)
+    local both=get(lmw_onground)==1 and get(rmw_onground)==1
+    local flying=get(lmw_onground)==0 and get(rmw_onground)==0
+    local mode=get(autobrk_mode)
+    local rto=mode==ABRK_MD_RTO
+    local idle=math.max(get(levers,1),get(levers,2))<=ABRK_THR_DISARM_MIN
+    local spun=math.min(get(wheels,2),get(wheels,3))>15
+    local lever=get(spoiler_handle)
+    local faulty=get(autobrk_fail)==1 or get(skidFailure)==1 or get(inertialFailure)==1 or get(pressure)<1000
+    if flying then
+        wasAirborne=true
+        if rto then mode=ABRK_MD_OFF; rto=false end
     end
-
-    if get(autobrk_mode) ~= abrk_sw_pos_last then
-        abrk_time = get(c_time)
-        abrk_sw_pos_last = get(autobrk_mode)
+    if not rto then rtoLock=false end
+    if mode<=0 and not rto then armed=false
+    elseif rto then armed=not rtoLock
+    elseif wasAirborne and (flying or lastMode>0) then armed=true end
+    local override=math.max(get(man_brakes_L),get(man_brakes_R))>.05 or
+        (wasActive and not idle) or (lastHandle>SB_THRESH and lever<=0 and both)
+    local disarm=(rto or mode>0) and (faulty or (override and (wasActive or both and not rto)))
+    local key=controlBit(both)+2*controlBit(idle)+4*controlBit(rto)+8*controlBit(gs>85)
+        +16*controlBit(spun)+32*controlBit(wasActive)+64*controlBit(armed)+128*controlBit(disarm)
+    local cmd=controlResult(3,key,disarm and 2 or both and idle and armed and
+        (wasActive or rto and gs>85 or not rto and spun) and 1 or 0)
+    if cmd==2 then
+        if rto then rtoLock=true else mode=ABRK_MD_DISARM end
+        armed=false
     end
-
-    local gs_kts = get(ground_speed_mps) * MPS_TO_KTS
-    local f_t_sec = get(f_time)
-    if f_t_sec ~= 0 then
-        local gs_acc = (gs_kts-gs_last_kts)/f_t_sec
-        updateAutoBrk(gs_acc, f_t_sec)
+    local target=0
+    if cmd==1 and rto then
+        abrk_tgt_cr=1
+    elseif cmd==1 and mode>0 then
+        target=abrk_decel_kt_sec[mode==ABRK_MD_MAX and get(t_theta)>=1 and ABRK_MD_4 or mode]
+        local err=target-acceleration
+        -- Nominal 60 Hz controller gain, integrated in seconds at every frame rate.
+        abrk_tgt_cr=math.min(.98,math.max(0,abrk_tgt_cr+err*get(brk_kp)*60*dt))
+        set(brk_err,err)
+    else
+        abrk_tgt_cr=0
+        set(brk_err,0)
     end
-    set(autobrk_apply, brk_apply)
-    set(autobrk_act, abrk_tgt_cr)
-    set(brk_act, abrk_tgt_cr)
-    set(brk_wt, brk_wait)
-    if abrk_sw_pos_cr ~= abrk_mode_cr then
-        set(autobrk_mode, abrk_mode_cr)
-        abrk_sw_pos_last = abrk_mode_cr
-    end
-    gs_last_kts = gs_kts
-    sp_last = get(spoiler_handle)
+    if both and (cmd==1 or gs<35) then wasAirborne=false end
+    set(autobrk_mode,mode)
+    set(autobrk_inop,controlBit(faulty or rtoLock))
+    set(autobrk_apply,controlBit(cmd==1))
+    set(autobrk_act,abrk_tgt_cr)
+    set(brk_act,abrk_tgt_cr)
+    set(abrk_tgt_decel,target)
+    set(brk_wt,controlBit(armed and cmd==0))
+    wasActive,lastMode,lastHandle=cmd==1,mode,lever
 end

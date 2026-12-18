@@ -17,6 +17,9 @@ addSearchPath(moduleDirectory.."/Custom Module/AUTOFLT/")
 addSearchPath(moduleDirectory.."/Custom Module/EICAS/UPPER")
 addSearchPath(moduleDirectory.."/Custom Module/EICAS/LOWER")
 
+for _,key in ipairs({"engaged","fma/active_roll_mode","fma/active_vert_mode","fma/alt_acq","fma/at_mode"}) do
+    createGlobalPropertyi("Strato/777/afds/"..key,0)
+end
 time_elapsed = createGlobalPropertyf("Strato/777/time/current", 0)
 
 
@@ -46,6 +49,9 @@ flap_altn_re_anim = createGlobalPropertyf("Strato/777/cockpit/switches/altn_re",
 show_fpv = createGlobalPropertyi("Strato/777/EFIS/fpv_on", 0)
 
 autothr_arm = createGlobalPropertyi("Strato/777/mcp/at_arm", 1)
+for _,key in ipairs({"mcp/at_spd_request","fma/at_side","fma/at_box","fma/at_servo","autothr/go_around","autothr/disconnect"}) do
+    createGlobalPropertyi("Strato/777/"..key,0)
+end
 spd_hold = createGlobalPropertyi("Strato/777/mcp/spd_hold", 0)
 flch = createGlobalPropertyi("Strato/777/mcp/flch", 0)
 toga = createGlobalPropertyi("Strato/777/mcp/toga", 0)
@@ -172,7 +178,9 @@ components = {
 	--	visible = true,
 	--	fpsLimit = 50
 	--},
-	timers {},
+    nd_route {position={1365,1365,1365,1365},station=1},
+    nd_route {position={1365,0,1365,1365},station=2},
+    timers {},
 	doors {},
 	tcas_main {},
 	speed_calc {},
@@ -182,7 +190,13 @@ components = {
 	pfc_logic {},
 	auto_calib {},
 	fctl {},
-	auto_thr {},
+    auto_thr {},
+    reference_speed {position={0,1553,360,1020},station=1,rheostat=1},
+    reference_speed {position={0,187,360,1020},station=2,rheostat=5},
+    at_fma {position = {229, 2647, 246, 57}, rheostat = 1},
+    at_fma {position = {229, 1281, 246, 57}, rheostat = 5},
+	approach_fma {position = {229, 1366, 780, 1360}, rheostat = 1, station = 1},
+	approach_fma {position = {229, 0, 780, 1360}, rheostat = 5, station = 2},
 	eec {},
 	engine_shake {},
 	autobrk {},
@@ -212,6 +226,10 @@ components = {
 	--	visible = true,
 	--	fpsLimit = 50
 	--},
+    display_power {
+        position = {0,0,4096,4096},
+        visible = true
+    },
 	lights {},
 	custom_commands {},
 	failures {}

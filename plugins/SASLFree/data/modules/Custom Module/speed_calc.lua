@@ -44,19 +44,14 @@ fpv_roll = globalPropertyf("Strato/777/autopilot/fpv_roll")
 
 vs_indicated = createGlobalPropertyi("Strato/777/displays/pfd/vspeed", 0)
 
-flap_settings = {0, 1, 5, 15, 20, 25, 30}
-cas_limits = {330, 265, 245, 230, 225, 200, 180}
+flap_settings = {0, 0, 9, 15, 20, 25, 30}
+cas_limits = {330, 275, 245, 230, 225, 200, 180}
 flap_drag_coeff = {1.18, 1.75, 2, 2.1, 2.23, 2.44, 2.56}
 
 
 FPV_PITCH_ABS_LIM_DEG = 20
 FPV_ROLL_ABS_LIM_DEG = 30
 
-
-function toCAS(speed)
-    local speed_ms = get(sound_speed) * math.sqrt(5 * (((0.5 * get(air_density) * speed ^ 2) / get(curr_pressure) + 1) ^ (2/7) - 1))
-    return speed_ms
-end
 
 function updateFPV()
     local fpv_pitch_deg = 0
@@ -68,35 +63,42 @@ function updateFPV()
     set(fpv_roll, lim(fpv_roll_deg, FPV_ROLL_ABS_LIM_DEG, -FPV_ROLL_ABS_LIM_DEG))
 end
 
+local rightFlap=globalPropertyfae("sim/flightmodel2/wing/flap1_deg",2)
+local outer=globalPropertyfa("sim/flightmodel2/wing/flap2_deg")
+local gear=globalPropertyfa("sim/flightmodel2/gear/deploy_ratio")
+local slat=globalPropertyf("sim/flightmodel2/controls/slat1_deploy_ratio")
+local staticPressure=globalPropertyf("sim/weather/aircraft/barometer_current_pas")
+local function valid(x) return x==x and x>=0 and x<=30.1 end
 function update()
     updateFPV()
-
-    local tmp = get(vspeed) % 50
-    set(vs_indicated, get(vspeed) - tmp + 50 * round(tmp / 50))
-    if get(on_ground) == 0 then
-        cas_p_ms = get(cas_pilot) / 1.944
-        cas_tmp = toCAS(get(tas))
-        local correction = cas_p_ms - cas_tmp
-        local curr_gw = get(total_weight) - get(total_fuel)
-        local curr_cl = 0
-        local curr_max = 0
-        for i=1,7 do
-            if flap_settings[i] >= get(flaps) then
-                curr_cl = flap_drag_coeff[i]
-                curr_max = cas_limits[i]
-                break
-            end
-        end
-        local vs = math.sqrt((curr_gw * 9.8) / (0.5 * curr_cl * get(air_density) * 428.8))
-        local red_band_si = vs * 1.05
-        local amber_band_si = vs * 1.3
-        local red_band_conv = (toCAS(red_band_si) + correction) * 1.944
-        local amber_band_conv = (toCAS(amber_band_si) + correction) * 1.944
-        set(max_allowable, curr_max)
-        set(stall_speed, red_band_conv)
-        if amber_band_conv-10 > red_band_conv then
-            amber_band_conv = amber_band_conv - 10
-        end
-        set(manuever_speed, amber_band_conv-10)
+    local tmp=get(vspeed)%50
+    set(vs_indicated,get(vspeed)-tmp+50*round(tmp/50))
+    local low,high=31,0
+    for _,f in ipairs{get(flaps),get(rightFlap),get(outer,3),get(outer,4)} do
+        if valid(f) then low=math.min(low,f); high=math.max(high,f) end
+    end
+    if low==31 then low=0 end
+    local minStage=get(slat)>=.49 and 2 or 1
+    local maxStage=get(slat)>.001 and 2 or 1
+    for i=3,7 do
+        if low>=flap_settings[i]-.02 then minStage=i end
+        if high>flap_settings[i-1]+.02 then maxStage=i end
+    end
+    local vmax=cas_limits[maxStage]
+    if math.max(get(gear,1),get(gear,2),get(gear,3))>.01 then vmax=math.min(270,vmax) end
+    -- Convert the aircraft's Mach .89 limit to calibrated airspeed.
+    local p=get(staticPressure)
+    if p>1000 and p<120000 then
+        local qc=p*((1+.2*.89^2)^3.5-1)
+        vmax=math.min(vmax,661.48*math.sqrt(5*((1+qc/101325)^(2/7)-1)))
+    end
+    set(max_allowable,math.floor(vmax+.5))
+    local mass=get(total_weight)
+    if mass>0 and mass<500000 then
+        -- Model lift coefficients and equivalent airspeed, including fuel.
+        local vs=math.sqrt(2*mass*9.80665/(1.225*flap_drag_coeff[minStage]*428.8))*1.943844
+        local red=vs*1.05
+        set(stall_speed,math.floor(red+.5))
+        set(manuever_speed,math.floor(math.max(red+1,vs*1.3-10)+.5))
     end
 end

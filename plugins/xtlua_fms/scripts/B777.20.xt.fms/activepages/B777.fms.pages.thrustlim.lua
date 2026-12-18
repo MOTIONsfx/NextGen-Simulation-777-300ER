@@ -1,218 +1,70 @@
---[[simDR_EPR_target_bug		= find_dataref("sim/cockpit2/engine/actuators/EPR_target_bug")
-simDR_N1_target_bug			= find_dataref("sim/cockpit2/engine/actuators/N1_target_bug")
-
-thrust_text = ""
-to_mode = ""
-
 fmsPages["THRUSTLIM"]=createPage("THRUSTLIM")
-simDR_OAT=find_dataref("sim/weather/temperature_ambient_c")
-fmsPages["THRUSTLIM"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be this way
-  local t1="     "
-  local t2="     "
-  local t3="     "
-  if toderate==0 then t1="<SEL>" to_mode="TO" end
-  if toderate==1 then t2="<SEL>" to_mode="TO-1" end
-  if toderate==2 then t3="<SEL>" to_mode="TO-2" end
-  local c1="     "
-  local c2="     "
-  local c3="     "
-  local thrust_ref = 0.0  --string.format("%4.2f", simDR_EPR_target_bug[0])
-  
-  if simConfigData.PLANE.thrust_ref == "EPR" then
-	thrust_ref = string.format("%6.2f", simDR_EPR_target_bug[0])
-	thrust_text = "EPR"
-  elseif simConfigData.PLANE.thrust_ref == "N1" then
-	thrust_ref = string.format("%5.1f", simDR_N1_target_bug[0]).."%"
-	thrust_text = "N1"
-  end
-  
-  if simDR_onGround==1 then
-    fmsFunctionsDefs["THRUSTLIM"]["R6"]={"setpage","TAKEOFF"}
-	  if clbderate==0 then c1="<ARM>" end
-	  if clbderate==1 then c2="<ARM>" end
-	  if clbderate==2 then c3="<ARM>" end
-	    return{
-	"       THRUST LIM       ",
-	"                        ",
-	--""..fmsModules["data"]["thrustsel"] .."`C      "..string.format("%02d",simDR_OAT).."`C         ",
-	""..fmsModules["data"]["thrustsel"] .."`C     "..string.format("%02d",simDR_OAT).."`C      "..thrust_ref,
-	"                        ",
-	"<TO   "..t1.." "..c1.."    CLB>",
-	"                        ",
-	"<TO 1 "..t2.." "..c2.."  CLB 1>",
-	"                        ",
-	"<TO 2 "..t3.." "..c3.."  CLB 2>",
-	"                        ",
-	"                        ", 
-	"------------------------",
-	"<INDEX          TAKEOFF>"
-		}
-  else
-    fmsFunctionsDefs["THRUSTLIM"]["R6"]={"setpage","APPROACH"}
-	if clbderate==0 then c1="<SEL>" end
-	  if clbderate==1 then c2="<SEL>" end
-	  if clbderate==2 then c3="<SEL>" end
-	    return{
-	"       THRUST LIM       ",
-	"                        ",
-	"          "..string.format("%02d",simDR_OAT).."`C         ",
-	"                        ",
-	"<GA         "..c1.."    CLB>",
-	"                        ",
-	"<CON        "..c2.."  CLB 1>",
-	"                        ",
-	"<CRZ        "..c3.."  CLB 2>",
-	"                        ",
-	"                        ", 
-	"------------------------",
-	"<INDEX         APPROACH>"
-		}
-  end
+ratingBug=find_dataref("sim/cockpit2/engine/actuators/N1_target_bug")
+ratingId=find_dataref("Strato/777/engines/rating_mode")
+ratingCruise=find_dataref("Strato/777/engines/lrc_n1")
+ratingInTable=find_dataref("Strato/777/engines/rating_in_table")
+apuPackEntry=find_dataref("Strato/777/air/apu_entry")
+apuPackState=find_dataref("Strato/777/air/apu_state")
+apuPackElapsed=find_dataref("Strato/777/air/takeoff_elapsed")
+apuPackGround=find_dataref("sim/flightmodel/failures/onground_any")
+apuPackN1=find_dataref("sim/cockpit2/electrical/APU_N1_percent")
+apuPackOAT=find_dataref("sim/cockpit2/temperature/outside_air_temp_degc")
+
+local function canSelect()
+    return apuPackGround==1 and apuPackN1>=95 and apuPackElapsed<0
 end
-fmsPages["THRUSTLIM"].getSmallPage=function(self,pgNo,fmsID)--dynamic pages need to be this way
-if simDR_onGround==1 then
-  return {
-"                        ",
---" SEL      OAT D-TO 1 N1 ",
-" SEL      OAT  "..string.format("%-6s", to_mode).." "..string.format("%3s", thrust_text),
-"                        ",
-"                        ",
-"                        ",
-"                        ",
-"                        ",
-"  10%                   ",
-"                        ",
-"  20%                   ",
-"                        ", 
-"                        ",
-"                        "
+local function reference()
+    if apuPackState==1 or apuPackState==2 then return "A-TO" end
+    return ({"TO","CLB","CLB","GA"})[ratingId] or "---"
+end
+function fmsPages_THRUSTLIM(self,pgNo,fmsID)
+    local value=ratingInTable==1 and string.format("%.1f%%",ratingBug[0]) or "---"
+    local oat=type(apuPackOAT)=="number" and string.format("%dC",math.floor(apuPackOAT+.5)) or "---"
+    local entry=apuPackState==2 and "APU" or apuPackState==1 and "" or "---"
+    local row=string.format("%-8s%-7s%9s",entry,oat,value)
+    local lrc=ratingCruise>0 and string.format(" LRC TARGET %11.1f%%",ratingCruise) or ""
+    return {"       THRUST LIM       ","",row,"","<TO","","","",lrc,"","","","<INDEX          TAKEOFF>"}
+end
+fmsPages["THRUSTLIM"].getPage=fmsPages_THRUSTLIM
+fmsPages["THRUSTLIM"].getSmallPage=function()
+    local header=string.format("%-8s%-6s%10s",canSelect() and "SEL-APU" or "SEL","OAT",reference().." N1")
+    return {"",header,apuPackState==1 and "APU" or "","","","","","","","","","------------------------",""}
+end
+fmsPages["THRUSTLIM"].getNumPages=function() return 1 end
+
+-- The air controller decides whether the requested configuration is
+-- available. Both CDU pages read its accepted state, never a local flag.
+local function clearSelectedSpeeds(fmsO)
+    local data=fmsModules.data
+    local hadSpeeds=false
+    for _,id in ipairs({"v1","vr","v2"}) do
+        if tonumber(data[id]) then hadSpeeds=true end
+        data[id]="***"
+    end
+    local function valid(v) return type(v)=="number" and v>=100 and v<=200 end
+    if valid(B777DR_airspeed_V1) then B777DR_airspeed_V1=999 hadSpeeds=true end
+    if valid(B777DR_airspeed_Vr) then B777DR_airspeed_Vr=999 hadSpeeds=true end
+    if valid(B777DR_airspeed_V2) then B777DR_airspeed_V2=999 hadSpeeds=true end
+    if hadSpeeds then fmsO:notify("alert",alertMsgs[27]) end
+end
+fmsFunctions=fmsFunctions or {}
+fmsFunctions["selectApuPack"]=function(fmsO,action)
+    local value=fmsO.scratchpad
+    local remove=(value=="DELETE" and action=="entry") or (value=="" and action=="to")
+    if not remove and (action~="entry" or value~="APU" or not canSelect()) then
+        return fmsO:notify("entry",entryMsgs[6])
+    end
+    if action=="to" and apuPackGround~=1 then return fmsO:notify("entry",entryMsgs[6]) end
+    if remove then
+        if apuPackState~=0 and apuPackGround==1 then clearSelectedSpeeds(fmsO) end
+        apuPackEntry=-1
+    else
+        if apuPackState==0 then clearSelectedSpeeds(fmsO) end
+        apuPackEntry=apuPackEntry==1 and 2 or 1
+    end
+    fmsO.scratchpad=""
+end
+fmsFunctionsDefs["THRUSTLIM"]={
+    L1={"selectApuPack","entry"},L2={"selectApuPack","to"},
+    L6={"setpage","INITREF"},R6={"setpage","TAKEOFF"}
 }
-else
-  return {
-"                        ",
-"          OAT           ",
-"                        ",
-"                        ",
-"                        ",
-"                        ",
-"                        ",
-"                        ",
-"                        ",
-"                        ",
-"                        ", 
-"                        ",
-"                        "
-}
-  
-end
-end
-fmsPages["THRUSTLIM"]["templateSmall"]={
-"                        ",
-" SEL      OAT D-TO 1 N1 ",
-"                        ",
-"                        ",
-"                        ",
-"                        ",
-"                        ",
-"  10%                   ",
-"                        ",
-"  20%                   ",
-"                        ", 
-"                        ",
-"                        "
-}
-]]
---[[ Only if in the air!
-fmsPages["THRUSTLIM"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be this way
-    return{
-"       THRUST LIM       ",
-"                        ",
-"             "..fmsModules["data"]["thrustn1"],
-"                        ",
-"<GA                 CLB>",
-"                        ",
-"<CON              CLB 1>",
-"                        ",
-"<CRZ              CLB 2>",
-"                        ",
-"                        ", 
-"------------------------",
-"<INDEX         APPROACH>"
-         }
-end
-
-fmsPages["THRUSTLIM"]["templateSmall"]={
-"                        ",
-"               CLB 1 N1 ",
-"                        ",
-"                        ",
-"                        ",
-"                        ",
-"                        ",
-"  5%                    ",
-"                        ",
-"  20%                   ",
-"                        ", 
-"                        ",
-"                        "
-}
-
-]]
-
---[[fmsFunctionsDefs["THRUSTLIM"]={}
-
-
-fmsFunctionsDefs["THRUSTLIM"]["L1"]={"setdata","thrustsel"}
-fmsFunctionsDefs["THRUSTLIM"]["L2"]={"setDref","TO"}
-fmsFunctionsDefs["THRUSTLIM"]["L3"]={"setDref","TO1"}
-fmsFunctionsDefs["THRUSTLIM"]["L4"]={"setDref","TO2"}
-fmsFunctionsDefs["THRUSTLIM"]["L6"]={"setpage","INITREF"}
-fmsFunctionsDefs["THRUSTLIM"]["R1"]={"setdata","thrustn1"}
-fmsFunctionsDefs["THRUSTLIM"]["R2"]={"setDref","CLB"}
-fmsFunctionsDefs["THRUSTLIM"]["R3"]={"setDref","CLB1"}
-fmsFunctionsDefs["THRUSTLIM"]["R4"]={"setDref","CLB2"}]]
-
-fmsPages["THRUSTLIM"]=createPage("THRUSTLIM")
-fmsPages["THRUSTLIM"].getPage=function(self,pgNo,fmsID)
-	return {
-		"       THRUST LIM       ",
-		"                        ",
-		"---                    %", -- should there be a '%' here?
-		"                        ",
-		"<TO   <SEL><ARM>    CLB>", -- do sel and arm change in the air?
-		"                        ",
-		"<-10%             CLB 1>",
-		"                        ",
-		"<-20%             CLB 2>",
-		"                        ",
-		"<TO-B                   ", -- takeoff bump: https://www.avsim.com/forums/topic/447080-takeoff-bump/
-		"                        ",
-		"<INDEX          TAKEOFF>"
-	}
-end
-
-fmsPages["THRUSTLIM"].getSmallPage=function(self,pgNo,fmsID)
-	return {
-		"                        ",
-		" SEL      OAT     TO  N1", -- or 'TO 1/2/-B N1'
-		"          XX`C          ",
-		"                        ",
-		"                        ",
-		" TO 1                   ",
-		"                        ",
-		" TO 2                   ",
-		"                        ",
-		"                        ",
-		"                        ",
-		"------------------------",
-		"                        "
-	}
-end
-
-fmsPages["THRUSTLIM"].getNumPages=function(self, fmsID)
-	return 1
-end
-
-fmsFunctionsDefs["THRUSTLIM"]={}
-fmsFunctionsDefs["THRUSTLIM"]["L6"]={"setpage","INITREF"}
-fmsFunctionsDefs["THRUSTLIM"]["R6"]={"setpage","TAKEOFF"}
