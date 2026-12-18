@@ -98658,7 +98658,7 @@ IDX	89657
 	ANIM_end
 	ANIM_begin
 	ANIM_trans	2.7213299	-2.54772	6.42556	2.7213299	-2.54772	6.42556
-	ANIM_rotate_begin	0	1	-0	sim/operation/failures/ram_air_turbine_on
+	ANIM_rotate_begin	0	1	-0	Strato/777/hydraulics/rat/extension
 	ANIM_rotate_key	0	0
 	ANIM_rotate_key	0.11111111	1.3412942
 	ANIM_rotate_key	0.22222222	2.7662403
@@ -98670,7 +98670,7 @@ IDX	89657
 	ANIM_rotate_key	0.8888889	36.977551
 	ANIM_rotate_key	1	36.977551
 	ANIM_rotate_end
-	ANIM_rotate_begin	0	0	-1	sim/operation/failures/ram_air_turbine_on
+	ANIM_rotate_begin	0	0	-1	Strato/777/hydraulics/rat/extension
 	ANIM_rotate_key	0	-0
 	ANIM_rotate_key	0.11111111	-9.9104508
 	ANIM_rotate_key	0.22222222	-19.815745
@@ -98682,7 +98682,7 @@ IDX	89657
 	ANIM_rotate_key	0.8888889	-77.445562
 	ANIM_rotate_key	1	-77.445562
 	ANIM_rotate_end
-	ANIM_rotate_begin	1	0	-0	sim/operation/failures/ram_air_turbine_on
+	ANIM_rotate_begin	1	0	-0	Strato/777/hydraulics/rat/extension
 	ANIM_rotate_key	0	-7.6295057
 	ANIM_rotate_key	0.11111111	-7.7458162
 	ANIM_rotate_key	0.22222222	-8.1125094
@@ -98708,19 +98708,24 @@ IDX	89657
 	TRIS	9312 1344
 	ANIM_begin
 	ANIM_trans	2.4710901	-2.4103999	7.0767698	2.4710901	-2.4103999	7.0767698
-	ANIM_rotate_begin	0	1	-0	sim/operation/failures/ram_air_turbine_on
+	ANIM_rotate_begin	0	1	-0	Strato/777/hydraulics/rat/extension
 	ANIM_rotate_key	0	0.14839606
 	ANIM_rotate_key	1	-0.063598313
 	ANIM_rotate_end
-	ANIM_rotate_begin	0	0	-1	sim/operation/failures/ram_air_turbine_on
+	ANIM_rotate_begin	0	0	-1	Strato/777/hydraulics/rat/extension
 	ANIM_rotate_key	0	0.063598313
 	ANIM_rotate_key	1	0.14839606
 	ANIM_rotate_end
-	ANIM_rotate_begin	1	0	-0	sim/operation/failures/ram_air_turbine_on
+	ANIM_rotate_begin	1	0	-0	Strato/777/hydraulics/rat/extension
 	ANIM_rotate_key	0	0.046409581
 	ANIM_rotate_key	1	-89.953803
 	ANIM_rotate_end
+		ANIM_begin
+			ANIM_trans 0.000115 0.159045 -0.925651 0.000115 0.159045 -0.925651
+			ANIM_rotate -0.001354 0.999999 -0.000798 0 360 0 360 Strato/777/hydraulics/rat/angle_deg
+			ANIM_trans -0.000115 -0.159045 0.925651 -0.000115 -0.159045 0.925651
 			TRIS	9000 312
+		ANIM_end
 		TRIS	6516 1896
 	ANIM_end
 	TRIS	10656 2976
