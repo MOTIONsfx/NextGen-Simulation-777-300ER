@@ -204,8 +204,8 @@ function update()
         and (not takeoff or departureHeight >= 400) and mode ~= AT_MODE_RETARD then
         mode = AT_MODE_IAS_HOLD
         takeoff, ga, flchHold = false, false, false
-    elseif vcmd>0 and not vnavAT.inhibit and not wow and not ga then
-        takeoff,flchHold,protectedSpeed=false,false,false
+    elseif vcmd>0 and not vnavAT.inhibit and not wow and (not ga or (height>400 and vnavAT.last==0)) then
+        takeoff,ga,flchHold,protectedSpeed=false,false,false,false
         if vcmd==1 then mode=AT_MODE_THR_REF
         elseif vcmd==2 then mode=AT_MODE_IAS_HOLD
         elseif vcmd==4 then mode=AT_MODE_FLC_REF

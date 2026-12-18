@@ -53,9 +53,10 @@ dofile("activepages/B777.fms.pages.navrad.lua")
 dofile("B777.route.lua")
 dofile("B777.vnav.lua")
 dofile("activepages/B777.fms.pages.rte1.lua")
-dofile("activepages/B777.fms.pages.deparrindex.lua")
-dofile("activepages/B777.fms.pages.departures.lua")
-dofile("activepages/B777.fms.pages.arrivals.lua")
+dofile("B777.terminal.lua")
+dofile("B777.guidance.lua")
+dofile("B777.dispatch.lua")
+dofile("B777.missed.lua")
 dofile("activepages/B777.fms.pages.progress.lua")
 dofile("activepages/B777.fms.pages.fix.lua")
 dofile("activepages/B777.fms.pages.legs.lua")
@@ -106,12 +107,7 @@ function fmsFunctions.setpage_no(fmsO,valueIn) -- set page with target page numb
 	fmsO["targetpgNo"]=tonumber(valueSplit[2])
 	local value=valueSplit[1]
 
-	if value == "IDENT" then -- this may crash on linux
-		simCMD_fmsL_key_index:once()
-		simCMD_fmsL_key_l1:once()
-	end
-		fmsO["targetPage"]=value
-	--end
+	fmsO["targetPage"]=value
 
 	print("setpage "..value)
 	print("setpage?")
@@ -346,11 +342,15 @@ function fmsFunctions.setdata(fmsO,value)
 		end
 	elseif value == "flightNum" then
 		local input = fmsO["scratchpad"]
-		if input:len() <= 10 and input >= "" then
-			fmsModules["data"].fltno = pad(input, 10, true)
+		if del then
+			fmsModules.data.fltno = "----------"
 			fmsO["scratchpad"] = ""
-		elseif input == "" and fmsModules["data"].fltno ~= "----------" then
-			fmsO["scratchpad"] = fmsModules["data"].fltno
+		elseif input == "" then
+			local flight = fmsModules.data.fltno or "----------"
+			if flight ~= "----------" then fmsO.scratchpad = flight:match("^%s*(.-)%s*$") end
+		elseif #input <= 10 and input:match("^[A-Z0-9]+$") then
+			fmsModules.data.fltno = string.format("%-10s",input)
+			fmsO.scratchpad = ""
 		else
 			fmsModules[fmsO.id]:notify("entry", entryMsgs[6]) -- INVALID ENTRY
 		end

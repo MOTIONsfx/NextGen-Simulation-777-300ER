@@ -57,7 +57,8 @@ function keyDown(fmsModule, key) -- only page keys have delay, not entry ones
   if getSimConfig("FMC", "unlocked") == 1 then
     local c=fmsModules[fmsModule]
     if B777Route and c and fmsModule~="fmsC" and B777DR_cdu_act[fmsModule=="fmsL" and 0 or 1]==1 then
-      if key=="legs" or key=="fpln" or key=="index" or key=="prog" or key=="navrad" or key=="menu" or key=="fix" or key=="clb" then
+      if key=="legs" or key=="fpln" or key=="index" or key=="prog" or key=="navrad" or key=="menu"
+          or key=="fix" or key=="dir_intc" or key=="clb" or key=="crz" or key=="des" or key=="hold" or key=="dep_arr" then
         B777Route.leave(c)
       elseif B777Route.key(c,key) then
         return
@@ -92,18 +93,14 @@ function keyDown(fmsModule, key) -- only page keys have delay, not entry ones
         switchCustomMode()
         return
       elseif key=="clb" then -- DEP ARR
+        if B777Route and B777Route.terminal then return B777Route.terminal.depart(c) end
         fmsModules[fmsModule].targetPage = "DEPARRINDEX"
         fmsModules[fmsModule].targetpgNo = 1
         switchCustomMode()
         return
       elseif key=="crz" then -- ALTN
-        fmsModules[fmsModule]:notify("advs", advsMsgs[18]) -- KEY/FUNCTION INOP
-        return
-        --[[fmsModules[fmsModule].targetPage = "ATCINDEX"
-        fmsModules[fmsModule].targetpgNo = 1
-        switchCustomMode()]]
+        return fmsFunctions.setpage(c,"ALTN")
       elseif key=="des" then -- VNAV
-        if B777Route then B777Route.leave(fmsModules[fmsModule]) end
         fmsModules[fmsModule].targetPage="VNAV"
         fmsModules[fmsModule].targetpgNo=math.max(1,math.min(3,vnPhase or 1))
         switchCustomMode()
@@ -119,17 +116,9 @@ function keyDown(fmsModule, key) -- only page keys have delay, not entry ones
         switchCustomMode()
         return
       elseif key=="dep_arr" then -- HOLD
-        fmsModules[fmsModule]:notify("advs", advsMsgs[18]) -- KEY/FUNCTION INOP
-        return
-        --[[fmsModules[fmsModule].targetPage = "HOLD"
-        fmsModules[fmsModule].targetpgNo = 1
-        switchCustomMode()]]
+        return fmsFunctions.setpage(c,"HOLD")
       elseif key=="hold" then -- FMC COMM
-        fmsModules[fmsModule]:notify("advs", advsMsgs[18]) -- KEY/FUNCTION INOP
-        return
-        --[[fmsModules[fmsModule].targetPage = "FMCCOMM"
-        fmsModules[fmsModule].targetpgNo = 1
-        switchCustomMode()]]
+        return fmsFunctions.setpage(c,"FMCCOMM")
       elseif key=="navrad" then -- NAV RAD
         fmsModules[fmsModule].targetPage = "NAVRAD"
         fmsModules[fmsModule].targetpgNo = 1

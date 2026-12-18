@@ -15,7 +15,14 @@ Ref refs[32]{};
 XPLMFlightLoop_f callback{};
 void* context{};
 int ticks{}, registrations{};
+int foreignAccesses{}, nativeWrites{};
+bool native(const char* name) {
+    constexpr char prefix[]="Strato/777/native/";
+    return std::strncmp(name,prefix,sizeof(prefix)-1)==0;
 }
+}
+extern "C" __declspec(dllexport) int foreign_accesses() {return foreignAccesses;}
+extern "C" __declspec(dllexport) int native_writes() {return nativeWrites;}
 extern "C" __declspec(dllexport) float* define_array(const char* name, int size) {
     if (size < 1 || size > 632 || std::strlen(name) >= sizeof(Ref::name)) return nullptr;
     for (auto& r : refs) {
@@ -32,6 +39,7 @@ extern "C" __declspec(dllexport) int advance() {
     return callback(1.f/60, 1.f/60, ++ticks, context) == -1.f ? ticks : -1;
 }
 XPLMDataRef XPLMFindDataRef(const char* name) {
+    if(!native(name))++foreignAccesses;
     for (auto& r : refs) if (std::strcmp(r.name, name) == 0) return reinterpret_cast<XPLMDataRef>(&r);
     return nullptr;
 }
@@ -47,6 +55,8 @@ int XPLMGetDatavf(XPLMDataRef ref, float* out, int offset, int count) {
 }
 void XPLMSetDatavf(XPLMDataRef ref, float* in, int offset, int count) {
     auto& r = *reinterpret_cast<Ref*>(ref);
+    if(!native(r.name) || !XPLMCanWriteDataRef(ref))++foreignAccesses;
+    else ++nativeWrites;
     if (XPLMCanWriteDataRef(ref) && offset >= 0 && count >= 0 && offset+count <= r.count)
         std::copy_n(in, count, r.values+offset);
 }
@@ -60,9 +70,17 @@ void XPLMUnregisterFlightLoopCallback(XPLMFlightLoop_f fn, void* ctx) {
 
 // Small navigation database for end-of-development route scenarios.
 #include <XPLMNavigation.h>
+#include <XPLMUtilities.h>
+#include <cstdlib>
+void XPLMGetSystemPath(char* out) {
+    auto p=std::getenv("NG_TEST_SIM_ROOT");
+    std::strncpy(out,p?p:".",511);
+    out[511]=0;
+}
 namespace {
 struct Fix { const char* id; int type; float lat,lon; int frequency; };
 constexpr Fix fixes[]={
+    {"KSFO",1,37.619f,-122.375f,0}, {"KLAX",1,33.942f,-118.408f,0},
     {"KPDX",1,45.5898f,-122.5951f,0}, {"KSEA",1,47.449f,-122.309f,0},
     {"BTG",4,45.748f,-122.592f,11660}, {"BTG",1024,45.748f,-122.592f,11660},
     {"BTG",512,-10.f,34.f,0}, {"OLM",4,46.9716f,-122.902f,11340}, {"OLM",512,20.f,42.f,0}, {"TEST1",512,46.12f,-122.50f,0}

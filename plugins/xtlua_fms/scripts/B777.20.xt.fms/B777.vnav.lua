@@ -116,7 +116,7 @@ local function show(lim)
     local function compact(n)
         return n%100==0 and string.format("%03d",n/100) or string.format("%04d",n)
     end
-    local h=lo==hi and height(lo) or lo==0 and height(hi).."B" or hi==50000 and height(lo).."A"
+    local h=lo==0 and hi==50000 and "-----" or lo==hi and height(lo) or lo==0 and height(hi).."B" or hi==50000 and height(lo).."A"
         or compact(lo).."A"..compact(hi).."B"
     return (lim.spd>0 and fmt(lim.spd) or "---").."/"..h
 end
@@ -163,6 +163,7 @@ end
 local lastPress,lastCancel,lastAlt,lastSpeed,opened,early,hold,ceiling
 local epoch,lastPlan,lastLeg,lastPhase,lastReply,boxEnd,lastWarn,wasAirborne
 local config,requestEarly,priorMcp,priorCruise
+local gaId,gaInitial,gaSelected=0,0,0
 local function invalidate()
     epoch=(epoch or 0)%15000000+1
     vnInput[0]=0
@@ -175,6 +176,7 @@ local function disengage()
     invalidate()
 end
 function V.reset()
+    gaInitial,gaSelected=0,0
     lastPress,lastCancel,lastAlt,lastSpeed=vnRequest,vnCancel,vnIntervene,vnOpen
     config={climb=300,climbM=.84,cruise=.84,descent=280,descentM=.84}
     vnPhase,vnGoal,vnSpeed,vnMach,vnPath,vnDistance,vnDeviation=1,0,0,0,0,99999,0
@@ -201,6 +203,16 @@ local function changePhase(p)
         end
     end
     vnPhase=p
+end
+function V.enterMissed(highest)
+    disengage()
+    gaId=gaId%15000000+1
+    gaInitial,gaSelected=vnCas,vnSelectedMach==0 and vnSelected or 0
+    ceiling,lastPlan,lastLeg=nil,nil,nil
+    changePhase(1)
+    local altitude=highest>=1000 and highest or vnMcp
+    if altitude>=1000 and altitude<=43100 then fmsModules.data.crzalt=tostring(altitude) end
+    vnPointer[0],vnDistance=0,99999
 end
 local function selector(r,cruise)
     if hold then
@@ -262,15 +274,13 @@ local function send(r,cruise)
         a,count=w,count+1
     end
     local t=vnPhase==1 and config.clbRestr or vnPhase==3 and config.desRestr
-    local launch=0
-    if vnPhase==1 and vnV2>80 and vnFlap>.01 and lnAGL<1500 then
-        launch=math.max(vnV2+15,math.min(vnV2+25,vnCas))
-    end
+    vnInput[26],vnInput[27],vnInput[28]=r.missed and gaId or 0,lnAGL,vnFlap
+    vnInput[29],vnInput[30],vnInput[31]=gaSelected,gaInitial,vnV2
     vnInput[1],vnInput[2],vnInput[3],vnInput[4]=routeTime,vnAlt,vnVsi,vnCas
     vnInput[5],vnInput[6],vnInput[7],vnInput[8]=routeGS*1.943844,vnPressure,cruise,vnMcp
     vnInput[9],vnInput[10],vnInput[11],vnInput[12]=vnPhase,vnMin,vnMax,opened and vnDial or 0
     vnInput[13],vnInput[14],vnInput[15]=config.climb,config.climbM,config.cruise
-    vnInput[16],vnInput[17],vnInput[18]=config.descent,config.descentM,launch
+    vnInput[16],vnInput[17],vnInput[18]=config.descent,config.descentM,0
     vnInput[19],vnInput[20],vnInput[21],vnInput[22]=bit(early),count,hold or -1,ceiling or 0
     vnInput[23],vnInput[24],vnInput[25]=t and t.spd or 0,t and t.lo or 0,bit(vnAt~=0)
     vnInput[0]=epoch
@@ -320,7 +330,10 @@ function V.update()
         lastPlan,lastLeg,lastPhase=r,w,vnPhase
         invalidate()
     end
-    if cancel or not enabled or vnGS==2 or vnLanding>=2 or vnGa==1 then
+    local canSelect
+    if R.terminal then canSelect=R.terminal.nativeGate(3) else canSelect=air and lnAGL>400 end
+    if cancel or not enabled or vnGS==2 or vnLanding>=2 or (vnGa==1 and not r.missed)
+        or (r.missed and not canSelect) then
         if vnState>0 then disengage() end
     elseif press then
         if vnState==1 then disengage()
@@ -348,7 +361,7 @@ function V.update()
         vnDistance,vnPath,vnDeviation=vnOutput[8],vnOutput[9],vnOutput[17]
         focused,speedFix=r.legs[vnOutput[10]],r.legs[vnOutput[11]]
         publishMarker(r,vnDistance)
-        if air and (vnState>=2 or (vnState==1 and lnAGL>400)) then
+        if air and (vnState>=2 or (vnState==1 and canSelect)) then
             local new=vnOutput[3]
             if new~=vnState then boxEnd=routeTime+10 end
             vnState=new

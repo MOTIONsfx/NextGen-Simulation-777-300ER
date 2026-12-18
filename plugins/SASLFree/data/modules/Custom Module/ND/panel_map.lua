@@ -1,4 +1,5 @@
 local path=globalPropertyfa("Strato/777/fmc/route/map")
+local fixes=globalPropertyfa("Strato/777/fmc/route/fixes")
 local state=globalPropertyfa("Strato/777/fmc/route/state")
 local power=globalPropertyfa("sim/cockpit2/electrical/bus_volts")
 local light=globalPropertyfa("sim/cockpit2/switches/instrument_brightness_ratio")
@@ -303,6 +304,44 @@ function DrawPanelMap(side,lowerDisplay)
         if not dup then point(p,pending and white or cyan) end
     end
     local green={0,bright,0,1}
+    -- CDU FIX INFO publishes two independent slots. Project geographic
+    -- rings on the same sphere as the route, including in north-up PLAN.
+    local function symbol(p,name)
+        local u,v=project(p)
+        if u<35 or u>1330 or v<77 or v>1173 then return end
+        for j=0,15 do
+            local a,b=j*math.pi/8,(j+1)*math.pi/8
+            line(u+16*cos(a),v+16*sin(a),u+16*cos(b),v+16*sin(b),3,green)
+        end
+        if name and free(u+21,v+12,#name*21,false) then
+            text(u+21,v+12,name,31,green,TEXT_ALIGN_LEFT)
+        end
+    end
+    for base=1,13,12 do
+        if get(fixes,base)==1 then
+            local p={lat=rad(get(fixes,base+1)),lon=rad(get(fixes,base+2))}
+            local id=(unpack3(get(fixes,base+3))..unpack3(get(fixes,base+4))):gsub("%z","")
+            symbol(p,id)
+            local _,sep=bearingRange(own,p)
+            for j=5,9,2 do
+                local b,nm=get(fixes,base+j),get(fixes,base+j+1)
+                if b>=0 and nm>0 then
+                    symbol(polar(p,rad(b),nm/3440.065))
+                elseif b>=0 then
+                    segment(p,polar(p,rad(b),math.min(math.pi*.99,sep+range*3/3440.065)),green,12)
+                elseif nm>0 and math.abs(sep*3440.065-nm)<range*3 then
+                    local steps=math.min(256,math.max(48,math.ceil(36*math.sqrt(nm/range))))
+                    local x1,y1=project(polar(p,0,nm/3440.065))
+                    local phase=0
+                    for k=1,steps do
+                        local x2,y2=project(polar(p,k*2*math.pi/steps,nm/3440.065))
+                        phase=line(x1,y1,x2,y2,3,green,12,phase)
+                        x1,y1=x2,y2
+                    end
+                end
+            end
+        end
+    end
     if get(vMarker,1)==1 then
         local u,v=project({lat=rad(get(vMarker,2)),lon=rad(get(vMarker,3))})
         if u>52 and u<1210 and v>85 and v<1150 then

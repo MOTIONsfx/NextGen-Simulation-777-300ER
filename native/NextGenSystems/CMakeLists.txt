@@ -9,7 +9,7 @@ if(NOT EXISTS "${XPLANE_SDK}/CHeaders/XPLM/XPLMPlugin.h" OR
     message(FATAL_ERROR "Set XPLANE_SDK to a local SDK directory")
 endif()
 add_library(NextGenSystems MODULE plugin.cpp systems.hpp approach.hpp route.hpp lnav.hpp
-    air.hpp autoland.hpp controls.hpp ice.hpp press.hpp start.hpp vnav.hpp)
+    air.hpp autoland.hpp controls.hpp ice.hpp press.hpp start.hpp vnav.hpp fmcdb.hpp flight_guidance.hpp)
 target_compile_features(NextGenSystems PRIVATE cxx_std_17)
 target_compile_definitions(NextGenSystems PRIVATE IBM=1 XPLM200=1 _CRT_SECURE_NO_WARNINGS)
 target_include_directories(NextGenSystems PRIVATE "${XPLANE_SDK}/CHeaders/XPLM")
@@ -40,6 +40,11 @@ if(NG_OFFLINE_TESTS)
     if(LUAJIT_EXECUTABLE)
         get_filename_component(AIRCRAFT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
         set(TEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+        set(FMC_FIXTURE "${CMAKE_BINARY_DIR}/test-sim")
+        file(MAKE_DIRECTORY "${FMC_FIXTURE}/Custom Data/CIFP" "${FMC_FIXTURE}/Output/FMS plans")
+        add_test(NAME fmc COMMAND "${CMAKE_COMMAND}" -E env "NG_TEST_SIM_ROOT=${FMC_FIXTURE}"
+            "${LUAJIT_EXECUTABLE}" "${TEST_DIR}/fmc.lua" "${AIRCRAFT_ROOT}"
+            "$<TARGET_FILE:OfflineHost>" "$<TARGET_FILE:NextGenSystems>" DEMO --fixture)
         add_test(NAME nacelles COMMAND "${LUAJIT_EXECUTABLE}" "${TEST_DIR}/nacelles.lua" "${AIRCRAFT_ROOT}")
         foreach(case IN ITEMS combinations air pack press ice approach autoland)
             add_test(NAME ${case} COMMAND "${CMAKE_COMMAND}" -E env

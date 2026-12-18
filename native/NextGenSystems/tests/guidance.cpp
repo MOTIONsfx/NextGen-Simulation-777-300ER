@@ -2,6 +2,9 @@
 #undef NDEBUG
 #endif
 #include "../route.hpp"
+#include "../flight_guidance.hpp"
+#include "../vnav.hpp"
+#include <limits>
 #include <cassert>
 #include <cstdio>
 #include <algorithm>
@@ -24,7 +27,41 @@ void converge(double speed, double xtk, double initial, double dt) {
         speed,orig,dt,peak,settled);
     assert(settled<.1 && std::abs(track)<1.);
 }
+void missedAndHold(){
+    flight::Input x{};
+    x[0]=1;x[5]=100;x[12]=419;x[13]=50;x[15]=420;x[16]=.75;x[18]=17;x[19]=1;
+    x[20]=6;x[21]=0;x[22]=1;x[24]=1;
+    x[28]=7;x[29]=0;x[30]=-1;x[32]=1;
+    auto y=flight::solve(x);
+    assert(y[2]==0 && y[4]==0 && y[6]==1 && y[57]==17);
+    assert(y[8]==6 && y[32]==7 && y[12]==9 && y[36]==9 && y[14]==-y[38]);
+    x[13]=51;assert(flight::solve(x)[2]==1);
+    x[2]=1;x[13]=200;assert(flight::solve(x)[2]==0);
+    x[13]=201;x[12]=420;assert(lnav::retainHeading(30,355,0)==25);
+    y=flight::solve(x);assert(y[2]==1 && y[3]==0 && y[4]==1);
+    x[13]=400;x[16]=0;assert(!flight::solve(x)[3] && !flight::solve(x)[6]);
+    x[13]=401;x[17]=2;assert(lnav::retainHeading(355,30,0)==-25);
+    y=flight::solve(x);assert(y[3]==1 && y[6]==1);
+    x[14]=1;y=flight::solve(x);
+    assert(!y[2] && !y[3] && !y[4] && !y[6]);
+    x[8]=2;x[12]=14000;x[33]=1;assert(flight::solve(x)[10]==1);
+    x[12]=14001;y=flight::solve(x);assert(y[10]==1.5f && y[34]==1);
+    x[30]=0;y=flight::solve(x);assert(y[8]==6 && y[32]==0);
+    x[3]=std::numeric_limits<float>::quiet_NaN();assert(flight::solve(x)==flight::Output{});
+    vnav::DepartureSpeed speed{};
+    vnav::Inputs v{};v[9]=1;v[28]=1;v[31]=130;v[4]=140;
+    speed.update(v);assert(v[18]==145);
+    v[4]=180;speed.update(v);assert(v[18]==155);
+    v[26]=1;v[29]=145;v[30]=150;speed.update(v);assert(v[18]==150);
+    v[1]=4.99f;speed.update(v);assert(v[18]==150);
+    v[1]=5;speed.update(v);assert(v[18]==170);
+    v[26]=2;v[29]=0;v[30]=155;speed.update(v);assert(v[18]==155);
+    v[1]=8;v[4]=154;speed.update(v);
+    v[1]=13;v[4]=165;speed.update(v);assert(v[18]==155);
+    std::puts("PASS native hold isolation, missed approach gates, bank and speed timer");
+}
 int main(){
+    missedAndHold();
     float a[6]{};
     assert(route::project({0,179},{0,-179},{-.1,179.5},a));
     assert(std::abs(a[3]-6)<.01 && std::abs(a[4]-90.06)<.02);

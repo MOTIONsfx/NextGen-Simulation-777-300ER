@@ -5,7 +5,9 @@
 #include "approach.hpp"
 #include "autoland.hpp"
 #include "route.hpp"
+#include "fmcdb.hpp"
 #include "vnav.hpp"
+#include "flight_guidance.hpp"
 #include "start.hpp"
 #include "controls.hpp"
 #include <XPLMDataAccess.h>
@@ -55,6 +57,7 @@ Channel channels[] = {
 };
 struct VerticalWorker {
     XPLMDataRef input{},output{};
+    ng::vnav::DepartureSpeed speed{};
     void step() noexcept {
         if(!input) input=XPLMFindDataRef("Strato/777/native/v1/vnav_in");
         if(!output) output=XPLMFindDataRef("Strato/777/native/v1/vnav_out");
@@ -62,21 +65,45 @@ struct VerticalWorker {
             XPLMGetDatavf(output,nullptr,0,0)!=ng::vnav::results) return;
         ng::vnav::Inputs snapshot{};
         if(XPLMGetDatavf(input,snapshot.data(),0,ng::vnav::size)!=ng::vnav::size || snapshot[0]==0) return;
+        speed.update(snapshot);
         auto reply=ng::vnav::solve(snapshot);
         XPLMSetDatavf(output,reply.data(),0,ng::vnav::results);
     }
     void reset() noexcept {
         ng::vnav::Outputs empty{};
+        speed={};
         if(output && XPLMCanWriteDataRef(output) && XPLMGetDatavf(output,nullptr,0,0)==ng::vnav::results)
             XPLMSetDatavf(output,empty.data(),0,ng::vnav::results);
         input=output=nullptr;
     }
 } verticalWorker;
+struct FlightWorker {
+    XPLMDataRef input{},output{};
+    void step() noexcept {
+        if(!input)input=XPLMFindDataRef("Strato/777/native/v1/guidance_in");
+        if(!output)output=XPLMFindDataRef("Strato/777/native/v1/guidance_out");
+        ng::flight::Input x{};
+        if(!input || !output || !XPLMCanWriteDataRef(output) ||
+           XPLMGetDatavf(output,nullptr,0,0)!=int(ng::flight::Output{}.size()) ||
+           XPLMGetDatavf(input,x.data(),0,int(x.size()))!=int(x.size()) || x[0]==0)return;
+        auto y=ng::flight::solve(x);
+        XPLMSetDatavf(output,y.data(),0,int(y.size()));
+    }
+    void reset() noexcept {
+        ng::flight::Output empty{};
+        if(output && XPLMCanWriteDataRef(output) && XPLMGetDatavf(output,nullptr,0,0)==int(empty.size()))
+            XPLMSetDatavf(output,empty.data(),0,int(empty.size()));
+        input=output=nullptr;
+    }
+} flightWorker;
 ng::route::Worker routeWorker;
+ng::fmc::Service navData;
 bool enabled = false;
 float process(float, float, int, void*) {
     routeWorker.step();
+    navData.step();
     verticalWorker.step();
+    flightWorker.step();
     for (auto& channel : channels) channel.step();
     return -1.0f;
 }
@@ -97,7 +124,9 @@ PLUGIN_API void XPluginDisable() {
     if (!enabled) return;
     XPLMUnregisterFlightLoopCallback(process, nullptr);
     routeWorker.reset();
+    navData.reset();
     verticalWorker.reset();
+    flightWorker.reset();
     for (auto& channel : channels) channel.reset();
     enabled = false;
 }

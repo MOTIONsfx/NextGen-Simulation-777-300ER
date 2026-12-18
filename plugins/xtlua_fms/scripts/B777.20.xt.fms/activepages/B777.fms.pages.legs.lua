@@ -27,8 +27,8 @@ local function selectPage(q,large,small)
         large[2*i+1]=line(" "..ll(w.lat,true),ll(w.lon,false).." ")
     end
 end
-local function count(legs)
-    return math.floor(#legs/5)+1
+local function count(legs,skip)
+    return math.floor((#legs-(skip or 0))/5)+1
 end
 function R.page(pg,id,rte,labels)
     local large,small=blank(),blank()
@@ -38,9 +38,11 @@ function R.page(pg,id,rte,labels)
         return labels and small or large
     end
     local r,active,draft,exec,anchor,seq=R.view()
-    local total=count(r.legs)+(rte and 1 or 0)
+    local segments=rte and R.terminal and R.terminal.segments(r)
+    local skip=not rte and R.firstVisible(r)-1 or 0
+    local total=count(segments or r.legs,skip)+(rte and 1 or 0)
     pg=math.min(pg,total)
-    local title=rte and "RTE 1" or "RTE 1 LEGS"
+    local title="RTE "..(r.number or 1)..(rte and "" or " LEGS")
     local name=(exec and "MOD " or active and "ACT " or "")..title
     local prefix=string.rep(" ",rte and 6 or 3)
     local pageNum=pg.."/"..total
@@ -50,6 +52,7 @@ function R.page(pg,id,rte,labels)
         local dep=r.origin and r.origin.id or "****"
         local dest=r.dest and r.dest.id or "****"
         local runway=tostring(B777DR_backend_depRwy_out or ""):match("%d%d%a?") or "-----"
+        if R.terminal then runway=r.dep and r.dep.rw and r.dep.rw:sub(3) or "-----" end
         small[2]=line(" ORIGIN","DEST ")
         large[3]=line(dep,dest)
         small[4]=line(" RUNWAY","FLT NO ")
@@ -58,23 +61,32 @@ function R.page(pg,id,rte,labels)
         large[7]=line("<REQUEST","----------")
         small[10]=line(" ROUTE","----------------")
         large[11]=line("<PRINT","ALTN>")
+        if R.terminal then
+            large[7]=line("<REQUEST",r.company or "----------")
+            if active and not draft then large[9]=line("","RTE COPY>") end
+            large[11]=line("<FMC COMM","ALTN>")
+        end
         if id=="fmsL" or id=="fmsR" then B777DR_backend_page[id]=1 end
     else
         if rte then small[2]=line(" VIA","TO ") end
         for j=1,5 do
             local i=(pg-(rte and 2 or 1))*5+j
-            local w=r.legs[i]
-            local prev=i==1 and (active and w==active.legs[1] and anchor or r.origin) or r.legs[i-1]
+            local seg=segments and segments[i]
+            local w=segments and seg and seg.w or (not segments and r.legs[i+skip])
+            local prev=i==1 and (active and w==active.legs[1] and anchor or r.origin) or r.legs[i+skip-1]
             if i==1 and draft and draft.direct then prev=draft.from or R.plane() end
             local row=2*j+1
-            if w and w.gap then
+            local via=segments and R.terminal.via
+            if via and via.id==id and via.rev==R.revision() and via.index==R.terminal.index(r,i) and i<=#segments+1 then
+                large[row]=line(via.name,"*****")
+            elseif w and w.gap then
                 large[row]=rte and line("THEN","*****") or line("*****")
                 small[row+1]="-- ROUTE DISCONTINUITY -"
             elseif w then
-                local current=not (draft and draft.direct) and active and w==active.legs[1] and i==1
-                local color=current and "m" or (active and draft and active.legs[i]~=w and "h" or nil)
+                local current=not (draft and draft.direct) and active and i==1 and w==active.legs[R.firstVisible(active)]
+                local color=current and "m" or (active and draft and active.legs[i+skip]~=w and "h" or nil)
                 if rte then
-                    large[row]=line("DIRECT",w.id)..(color and ";"..color..string.format("%02d",#w.id) or "")
+                    large[row]=line(w.via or "DIRECT",w.id)..(color and ";"..color..string.format("%02d",#w.id) or "")
                 else
                     local label=paint(w.id,color)
                     local limit,shade=""
@@ -90,14 +102,17 @@ function R.page(pg,id,rte,labels)
                             w.ray and "" or string.format("%.0fNM       ",d))
                     end
                 end
-            elseif i==#r.legs+1 then
+                    if w.ca then small[row-1]=line(string.format(" %03d",w.mag)..string.char(96).." TO ALT") end
+                    if r.hold and r.hold.fix==w then small[row-1]=line(" HOLD AT") end
+            elseif i==#(segments or r.legs)-skip+1 then
                 large[row]=rte and line("-----","-----") or line("-----")
             end
         end
     end
     if not small[12]:find("DISCONTINUITY") then small[12]=string.rep("-",24) end
     local left=exec and "<ERASE" or (not active and (rte and "<LEGS" or "<RTE 1") or "")
-    large[13]=line(left,not active and not exec and "ACTIVATE>" or rte and "LEGS>" or "RTE 1>")
+    if active and not draft and R.terminal then left="<RTE "..((r.number or 1)==1 and "2" or "1") end
+    large[13]=line(left,not active and not exec and "ACTIVATE>" or rte and "LEGS>" or "RTE "..(r.number or 1)..">")
     if not rte and pg==1 and draft and draft.direct then
         local from=draft.from~=nil
         local crs=draft.course or draft.suggest
@@ -116,7 +131,7 @@ for _,page in ipairs({"LEGS","RTE1"}) do
     local t=fmsPages[page]
     t.getNumPages=function()
         local r=R.view()
-        return count(r.legs)+(rte and 1 or 0)
+        return count(rte and R.terminal and R.terminal.segments(r) or r.legs,not rte and R.firstVisible(r)-1 or 0)+(rte and 1 or 0)
     end
     t.getPage=function(self,pg,id) return R.page(pg,id,rte,false) end
     t.getSmallPage=function(self,pg,id) return R.page(pg,id,rte,true) end

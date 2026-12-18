@@ -155,6 +155,7 @@ deferred_dataref("Strato/777/native/v1/approach_out", "array[7]")
 deferred_dataref("Strato/777/afds/lnav/request","number")
 
 deferred_dataref("Strato/777/afds/lnav/cancel","number")
+deferred_dataref("Strato/777/afds/lnav/toga_event","number")
 
 -- ATA 22 automatic landing and rollout
 deferred_dataref("Strato/777/afds/land/status", "number")

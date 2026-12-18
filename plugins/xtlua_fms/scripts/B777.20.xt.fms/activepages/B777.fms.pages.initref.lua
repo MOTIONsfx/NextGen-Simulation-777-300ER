@@ -17,7 +17,7 @@ fmsPages["INITREF"].getPage=function(self,pgNo,fmsID)
 	"                        ",
 	"<IDENT         NAV DATA>",
 	"                        ",
-	"<POS               ALTN>;r05",
+	"<POS               ALTN>",
 	"                        ",
 	"<PERF                   ",
 	"                        ",
@@ -36,6 +36,7 @@ fmsFunctionsDefs["INITREF"]["L3"]={"setpage","PERFINIT"}
 fmsFunctionsDefs["INITREF"]["L4"]={"setpage","THRUSTLIM"}
 fmsFunctionsDefs["INITREF"]["L6"]={"setpage","APPROACH"}
 fmsFunctionsDefs["INITREF"]["R1"]={"setpage","REFNAVDATA"}
+fmsFunctionsDefs["INITREF"]["R2"]={"setpage","ALTN"}
 
 fmsPages["INITREF"].getNumPages=function(self, fmsID)
 	return 1

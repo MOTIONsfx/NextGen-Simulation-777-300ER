@@ -13,6 +13,33 @@ enum Phase { Climb=1, Cruise=2, Descent=3 };
 enum Mode { Spd=2, Path=3, Alt=4 };
 enum Thrust { Reference=1, Speed=2, Retard=3, Reduced=4 };
 enum Advisory { ResetMcp=1, Unable=2, Drag=4, AddThrust=8 };
+// FCOM 4.20 and 11.31. A new go-around latches IAS at TO/GA. Changing
+// the leg or editing the route does not restart the five-second timer.
+struct DepartureSpeed {
+    float event=0, selected=0, demand=0, since=-1;
+    void update(Inputs& x) {
+        for(int i=0;i<header;++i)if(!std::isfinite(x[i]))return;
+        if(x[1]<0 || x[4]<0 || x[4]>600 || x[26]<0 || x[30]<0 || x[30]>600)return;
+        if(x[26]!=event) {
+            event=x[26];
+            selected=x[29]>=100 && x[29]<=330 ? x[29] : x[30];
+            demand=std::max(selected,x[30]);
+            since=-1;
+        }
+        if(x[9]!=Climb || x[28]<=.01f || x[27]>=1500) {since=-1;return;}
+        if(event>0) {
+            if(x[4]<=demand)since=-1;
+            else if(since<0 || x[1]<since)since=x[1];
+            else if(x[1]-since>=5) {
+                demand=std::max(demand,std::min(x[4],selected+25));
+                since=-1;
+            }
+            x[18]=demand;
+        } else if(x[31]>80 && x[31]<300) {
+            x[18]=std::clamp(x[4],x[31]+15,x[31]+25);
+        }
+    }
+};
 inline double cas(double mach, double pressure) {
     const auto qc=pressure*(std::pow(1+.2*mach*mach,3.5)-1);
     return 661.48*std::sqrt(5*(std::pow(1+qc/101325.,2./7)-1));

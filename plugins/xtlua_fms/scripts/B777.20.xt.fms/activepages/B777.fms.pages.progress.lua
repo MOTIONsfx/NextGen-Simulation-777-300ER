@@ -117,11 +117,13 @@ local function destinationPosition()
 end
 
 local function titleLine(pgNo)
-    return render{{8, "PROGRESS", "c"}, {22, pgNo}}
+    local flt=(fmsModules.data.fltno or ""):gsub("%s+$","")
+    if flt=="" or flt=="----------" then return render{{8,"PROGRESS","c"},{22,pgNo}} end
+    return render{{1,flt:sub(1,10)},{12,"PROGRESS","c"},{22,pgNo}}
 end
 
 local function progressPage1(fmsID)
-    local first,following,dest,dist=B777Route.progress()
+    local first,following,dest,dist,delay=B777Route.progress()
     local gs=B777DR_prog_ground_speed
     local dtgText,etaText="--- NM","---Z"
     if not dest then
@@ -131,7 +133,7 @@ local function progressPage1(fmsID)
     end
     if dist then
         dtgText=string.format("%.0f NM",dist)
-        if gs>50 then etaText=zuluString(hh*60+mm+dist/gs*60).."Z" end
+        if gs>50 then etaText=zuluString(hh*60+mm+dist/gs*60+(delay or 0)/60).."Z" end
     end
     local page = {}
     for j=1,13 do page[j]=blankLine() end
@@ -147,14 +149,14 @@ end
 
 local function progressPage2()
     local track = B777DR_prog_track
-    local windTrue = (B777DR_prog_wind_dir + B777DR_prog_mag_variation + 360) % 360
+    local windTrue = (B777DR_prog_wind_dir - B777DR_prog_mag_variation + 360) % 360
     local component = B777DR_prog_wind_speed * math.cos(math.rad(windTrue - track))
     local componentLabel = component >= 0 and "H/WIND" or "T/WIND"
 
     local page = {}
     page[1]  = titleLine("2/2")
     page[2]  = blankLine()
-    page[3]  = render{{2, componentLabel}, {21, string.format("%.0f KT", math.abs(component))}}
+    page[3]  = render{{2, componentLabel}, {19, string.format("%3.0f KT", math.abs(component))}}
     page[4]  = blankLine()
     page[5]  = render{{2, "WIND"}, {18, string.format("%03.0f/%03.0f",
                    (B777DR_prog_wind_dir + 360) % 360, B777DR_prog_wind_speed)}}
@@ -184,13 +186,7 @@ fmsPages["PROGRESS"].getSmallPage = function(self, pgNo, fmsID)
     for i = 1, 13 do page[i] = blankLine() end
 
     if pgNo == 2 then
-        page[1]  = render{{22, "2/2"}}
-        page[2]  = render{{2, " FLIGHT PROGRESS"}}
-        page[3]  = render{{2, " H/WIND"}}
-        page[4]  = render{{2, " WIND"}}
-        page[5]  = render{{2, " TAS"}}
-        page[6]  = render{{2, " SAT"}}
-        page[7]  = render{{2, " FUEL USED"}}
+        page[2]=render{{2,"FLIGHT PROGRESS"}}
     else
         page[2]=render{{2,"TO"},{15,"NEXT"}}
         page[4]=render{{2,"DEST"}}
@@ -201,7 +197,7 @@ fmsPages["PROGRESS"].getSmallPage = function(self, pgNo, fmsID)
         return page
     end
 
-    page[13] = render{{1, "------------------------"}}
+    page[12] = string.rep("-",24)
     return page
 end
 

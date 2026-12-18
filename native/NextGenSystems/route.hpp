@@ -120,7 +120,14 @@ struct Worker {
             lastQuery=reply[6];
         }
         std::fill(reply.begin()+32,reply.end(),0.f);
-        if(reply[0]>0 && std::all_of(in+17,in+26,[](float v){return std::isfinite(v);})) {
+        // A negative leg token requests magnetic heading retention across
+        // a gap or at route end. Leave the independent station query intact.
+        if(in[0]<0 && std::isfinite(in[0]) && in[1]>=0 && in[1]<=360 &&
+           std::abs(in[2])<=180 && std::abs(in[18])<=360 && std::isfinite(in[23])) {
+            reply[0]=in[0];
+            reply[34]=float(lnav::retainHeading(in[1],in[18],in[2]));
+            reply[40]=in[23];
+        } else if(reply[0]>0 && std::all_of(in+17,in+26,[](float v){return std::isfinite(v);})) {
             Point a{in[1],in[2]}, b{in[3],in[4]}, p{in[5],in[6]}, next{in[21],in[22]};
             const bool onward=in[20]==1 && valid(next);
             const double length=angular(a,b)*radius;

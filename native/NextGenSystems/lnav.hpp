@@ -7,6 +7,9 @@ namespace ng::lnav {
 // roll-in schedule and fly-by limits are simulator approximations.
 constexpr double rad=0.017453292519943295, earth=3440.065;
 inline double wrap(double d){ return std::remainder(d,360.); }
+inline double retainHeading(double selected,double heading,double variation) {
+    return std::clamp(wrap(selected-heading-variation)*1.3,-25.,25.);
+}
 struct Guidance {
     double target{},bank{},lead{},turnRadius{},captureDistance{};
     bool intercept{},capture{},flyby{};

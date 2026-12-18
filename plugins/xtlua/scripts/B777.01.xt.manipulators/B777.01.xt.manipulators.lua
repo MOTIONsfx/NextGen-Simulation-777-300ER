@@ -328,6 +328,7 @@ end
 
 LN_select=find_dataref("Strato/777/afds/lnav/request")
 LN_cancel=find_dataref("Strato/777/afds/lnav/cancel")
+LN_togaEvent=find_dataref("Strato/777/afds/lnav/toga_event")
 function B777_ap_lnav_switch_CMDhandler(phase, duration)       -- A/P LNAV BUTTON
    if phase == 0 then
       B777DR_mcp_button_target[9] = 1
@@ -414,6 +415,7 @@ function B777_ctr1_toga_CMDhandler(phase, duration)
       if simDR_vnGround==0 or simDR_vnCas>=80 then VN_cancel=(VN_cancel+1)%65536 end
       B777DR_ap_toga_sw = 1
       LN_cancel=(LN_cancel+1)%65536
+      LN_togaEvent=(LN_togaEvent+1)%65536
       AF_press(5)
    elseif phase == 2 then
       B777_ctr1_button_target[2] = 0
