@@ -1,0 +1,6 @@
+v1.0.6
+- SkunkCrafts Updater can now check and repair the NextGen 777-300ER.
+- The FMC supports local flight plans, procedures, airway entry, missed approaches and holding.
+- The Windows systems plugin calculates LNAV and VNAV guidance.
+- The release includes the cabin, nacelle and cockpit control updates.
+- User-added liveries, quick views and settings outside the release file list stay in place.
