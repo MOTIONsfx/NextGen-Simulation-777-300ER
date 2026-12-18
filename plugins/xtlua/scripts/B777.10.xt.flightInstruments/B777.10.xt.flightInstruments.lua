@@ -250,6 +250,8 @@ B777DR_adiru_time_remaining_min        = deferred_dataref("Strato/777/fltInst/ad
 B777DR_adiru_time_remaining_sec        = deferred_dataref("Strato/777/fltInst/adiru/time_remaining_sec", "number")
 B777DR_temp_adiru_is_aligning          = deferred_dataref("Strato/777/temp/fltInst/adiru/aligning", "number")
 
+vnManaged=find_dataref("Strato/777/afds/vnav/blank")
+vnTarget=find_dataref("Strato/777/afds/vnav/speed")
 B777DR_airspeed_bug_diff               = deferred_dataref("Strato/777/airspeed_bug_diff", "array[2]")
 B777DR_displayed_aoa                   = deferred_dataref("Strato/777/displayed_aoa", "array[2]")
 B777DR_displayed_ra                    = deferred_dataref("Strato/777/displayed_ra", "array[2]")
@@ -1292,7 +1294,7 @@ function setDiffs()
 	for i = 0, 1 do
 		B777DR_stall_tape_diff[i] = B777DR_vstall - B777DR_ias_indicator[i]
 		B777DR_ovspd_tape_diff[i] = B777DR_vmax - B777DR_ias_indicator[i]
-		B777DR_airspeed_bug_diff[i] = simDR_ap_airspeed_kts - B777DR_ias_indicator[i]
+		B777DR_airspeed_bug_diff[i] = (vnManaged==1 and vnTarget or simDR_ap_airspeed_kts) - B777DR_ias_indicator[i]
 		B777DR_alt_bug_diff[i] = simDR_autopilot_alt - B777DR_displayed_alt[i]
 		B777DR_heading_bug_diff[i] = getHeadingDifference(simDR_hdg_bug, simDR_hdg[i+1])
 		B777DR_trimref_tape_diff[i] = B777DR_trimref - B777DR_ias_indicator[i]
@@ -1715,11 +1717,7 @@ function after_physics()
 	temp = B777DR_smart_knobs
 	temp = B777DR_ovhd_aft_button_target[1]
 
-	B777DR_displayed_com1_act_khz = simDR_com1_act_khz / 1000
-	B777DR_displayed_com1_stby_khz = simDR_com1_stby_khz / 1000
-
-	B777DR_displayed_com2_act_khz = simDR_com2_act_khz / 1000
-	B777DR_displayed_com2_stby_khz = simDR_com2_stby_khz / 1000
+	-- Selected receiver is published by B777.02.xt.controls
 
 	if (simDR_groundSpeed >= 1 or (simDR_bus_voltage[0] == 0 and simDR_bus_voltage[1] == 0)) and B777DR_adiru_status == 1 then
 		--stop_timer(B777_align_adiru)

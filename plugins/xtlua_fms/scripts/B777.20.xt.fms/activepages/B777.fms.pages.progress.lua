@@ -121,34 +121,27 @@ local function titleLine(pgNo)
 end
 
 local function progressPage1(fmsID)
-    local dest = destinationIdent() or "----"
-    local gs = B777DR_prog_ground_speed
-    local dtgText, etaText = "--- NM", "---Z"
-
-    local _, lat, lon = destinationPosition()
-    if lat and lon then
-        local distance = getDistance(simDR_latitude, simDR_longitude, lat, lon)
-        dtgText = string.format("%.0f NM", distance)
-        if gs > 50 then
-            etaText = zuluString(hh * 60 + mm + distance / gs * 60).."Z"
-        end
+    local first,following,dest,dist=B777Route.progress()
+    local gs=B777DR_prog_ground_speed
+    local dtgText,etaText="--- NM","---Z"
+    if not dest then
+        dest=destinationIdent() or "----"
+        local _,lat,lon=destinationPosition()
+        if lat and lon then dist=getDistance(simDR_latitude,simDR_longitude,lat,lon) end
     end
-
+    if dist then
+        dtgText=string.format("%.0f NM",dist)
+        if gs>50 then etaText=zuluString(hh*60+mm+dist/gs*60).."Z" end
+    end
     local page = {}
-    page[1]  = titleLine("1/2")
-    page[2]  = blankLine()
-    page[3]  = render{{2, "TO"}, {21, dest, "m"}}
-    page[4]  = render{{2, "NEXT"}, {21, "----"}}
-    page[5]  = render{{2, "DEST"}, {21, dest, "m"}}
-    page[6]  = render{{2, "SEL SPD"}, {19, string.format("%.0f KT", simDR_autopilot_airspeed_kts), "m"}}
-    page[7]  = blankLine()
-    page[8]  = render{{2, "DTG"}, {18, "ETA"}}
-    page[9]  = render{{2, dtgText}, {18, etaText}}
-    page[10] = blankLine()
-    page[11] = render{{2, "FUEL REMAINING"}, {21, displayWeight(fmsModules["data"].fmcFuel.value)}}
-    page[12] = blankLine()
-    page[13] = render{{1, "<INDEX"}, {19, "RTE 1>"}}
-
+    for j=1,13 do page[j]=blankLine() end
+    page[1]=titleLine("1/2")
+    page[3]=render{{2,first or "-----","m"},{15,following or "-----"}}
+    page[5]=render{{2,dest}}
+    page[7]=render{{2,string.format("%.0f KT",simDR_autopilot_airspeed_kts),"m"}}
+    page[9]=render{{2,dtgText},{18,etaText}}
+    page[11]=render{{2,displayWeight(fmsModules["data"].fmcFuel.value)}}
+    page[13]=render{{1,"<INDEX"},{19,"RTE 1>"}}
     return page
 end
 
@@ -199,13 +192,13 @@ fmsPages["PROGRESS"].getSmallPage = function(self, pgNo, fmsID)
         page[6]  = render{{2, " SAT"}}
         page[7]  = render{{2, " FUEL USED"}}
     else
-        page[1]  = render{{22, "1/2"}}
-        page[2]  = render{{2, " FLIGHT PROGRESS"}}
-        page[3]  = render{{2, " TO"}}
-        page[5]  = render{{2, " DEST"}}
-        page[7]  = render{{2, " SEL SPD"}}
-        page[9]  = render{{2, " DTG            ETA"}}
-        page[11] = render{{2, " FUEL REMAINING"}}
+        page[2]=render{{2,"TO"},{15,"NEXT"}}
+        page[4]=render{{2,"DEST"}}
+        page[6]=render{{2,"SEL SPD"}}
+        page[8]=render{{2,"DTG"},{18,"ETA"}}
+        page[10]=render{{2,"FUEL REMAINING"}}
+        page[12]=string.rep("-",24)
+        return page
     end
 
     page[13] = render{{1, "------------------------"}}

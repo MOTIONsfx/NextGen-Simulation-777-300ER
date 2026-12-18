@@ -86,6 +86,8 @@ demand_time = {0, 0, 0, 0}
 demand_shutdown = {0, 0, 0, 0}
 demand_was_working = {0, 0, 0, 0} --Was the demand pump working at time of shut down?
 
+local primaryInd=globalPropertyia("Strato/777/hydraulics/pump/primary/indication")
+local demandInd=globalPropertyia("Strato/777/hydraulics/pump/demand/indication")
 function UpdateHydLights()
 
 	if get(annun_test_mode) == 0 then
@@ -106,7 +108,7 @@ function UpdateHydLights()
 				primary_ovht[i] = 0
 			end
 			if get(primary_switch, i) == 0 and get(c_time) >= primary_shutdown[i] + 5 or 
-			get(primary_fail, i) == 1 or get(hyd_pressure, s_idx) < 1200 then
+			get(primaryInd,i)==-1 then
 				set(light_primary, 1, i)
 			elseif get(c_time) >= primary_shutdown[i] + 5 and get(primary_temperature, i) == 1 then
 				set(light_primary, 1, i)
@@ -114,7 +116,8 @@ function UpdateHydLights()
 				set(light_primary, 0, i)
 			end
 			--Wait 5 seconds if a working demand pump was shut down
-			if get(demand_past, i) == 1 and get(demand_switch, i) == 0 and demand_was_working[i] == 0 then
+			if get(demand_switch,i)~=0 then demand_was_working[i]=0 end
+            if get(demand_past, i) == 1 and get(demand_switch, i) == 0 and demand_was_working[i] == 0 then
 				demand_shutdown[i] = get(c_time)
 				demand_was_working[i] = 1
 			elseif get(demand_past, i) == 0 and get(demand_switch, i) == 0 and demand_was_working[i] == 0 then
@@ -129,7 +132,7 @@ function UpdateHydLights()
 			end
 			if (get(c_time) >= demand_shutdown[i] + 5 and get(demand_switch, i) == 0) or 
 			(get(c_time) >= demand_time[i] + 5 and demand_ovht[i] == 1) or 
-			get(demand_fail, i) == 1 or get(hyd_pressure, s_idx) < 1200 then
+			get(demandInd,i)==-1 then
 				set(light_demand, 1, i)
 			else
 				set(light_demand, 0, i)
@@ -169,9 +172,11 @@ function UpdateCabinLights()
 	set(lt_cab_ns, GetCabinLtStat(no_sm_sw, avg_alt, gear_out, flap_hdl_pos))
 end
 
+local electricalReady=globalPropertyf("Strato/777/electrical/ready")
+local batteryBus=globalPropertyf("Strato/777/electrical/battery_bus")
 function update()
 	--set(mag_hdg_light, 1 - get(mag_hdg))
-	if get(bus_volts) > 0 then
+	if (get(electricalReady)==1 and get(batteryBus)>18) or (get(electricalReady)==0 and get(bus_volts)>0) then
 		set(pfc_disc_light, get(pfc_disc))
 		UpdateHydLights()
 		UpdateCabinLights()

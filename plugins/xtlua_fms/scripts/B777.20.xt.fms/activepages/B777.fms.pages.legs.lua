@@ -1,129 +1,123 @@
---[[
-*****************************************************************************************
-* Script Name: FMC LEGS Page
-* Description: CDU only, read only RTE LEGS page for the Stratosphere 777.
-*              The FMC backend only publishes the origin and destination airports, so
-*              the page shows those two points. No intermediate waypoints exist and
-*              nothing is drawn on the ND.
-*****************************************************************************************
---]]
-
-local BLANK = string.rep(" ", 24)
-
--- Build one 24 character CDU line, see B777.fms.pages.progress.lua for the format.
-local function render(spec)
-    local line = BLANK
-    local marks = {}
-
-    for i = 1, #spec do
-        local col  = spec[i][1]
-        local text = tostring(spec[i][2])
-        local color = spec[i][3]
-        if #text > 0 then
-            if color then
-                marks[#marks + 1] = {col = col, len = math.min(#text, 99), color = color}
+-- RTE 1 and LEGS share the same five rows. Small labels and large entries
+-- use separate physical lines on the aircraft's 24-column CDU.
+local R=B777Route
+local function blank()
+    local a={}
+    for i=1,13 do a[i]=string.rep(" ",24) end
+    return a
+end
+local function line(left,right)
+    left,right=left or "",right or ""
+    return left..string.rep(" ",math.max(0,24-#left-#right))..right
+end
+local function paint(s,color)
+    return color and s..";"..color..string.format("%02d",#s) or s
+end
+local function ll(x,lat)
+    local a=math.floor(math.abs(x)*600+0.5)
+    local h=lat and (x<0 and "S" or "N") or (x<0 and "W" or "E")
+    return string.format(lat and "%s%02d`%04.1f" or "%s%03d`%04.1f",h,math.floor(a/600),(a%600)/10)
+end
+local types={[1]="APT",[2]="NDB",[4]="VOR",[512]="WPT",[1024]="DME"}
+local function selectPage(q,large,small)
+    large[1]=line(" SELECT DESIRED WPT",string.format("%d/%d",1+q.offset/6,math.ceil(q.total/6)))
+    for i,w in ipairs(q.choices) do
+        local frequency=w.freq>0 and string.format(w.kind==2 and "%.0f" or "%.2f",w.freq/(w.kind==2 and 1 or 100)) or ""
+        small[2*i]=line(" "..w.id.."  "..(types[w.kind] or "WPT"),frequency.." ")
+        large[2*i+1]=line(" "..ll(w.lat,true),ll(w.lon,false).." ")
+    end
+end
+local function count(legs)
+    return math.floor(#legs/5)+1
+end
+function R.page(pg,id,rte,labels)
+    local large,small=blank(),blank()
+    local q=R.selection(id)
+    if q then
+        selectPage(q,large,small)
+        return labels and small or large
+    end
+    local r,active,draft,exec,anchor,seq=R.view()
+    local total=count(r.legs)+(rte and 1 or 0)
+    pg=math.min(pg,total)
+    local title=rte and "RTE 1" or "RTE 1 LEGS"
+    local name=(exec and "MOD " or active and "ACT " or "")..title
+    local prefix=string.rep(" ",rte and 6 or 3)
+    local pageNum=pg.."/"..total
+    large[1]=prefix..paint(name,not active and not exec and "c" or nil)..string.rep(" ",24-#prefix-#name)
+    small[1]=line("",pageNum)
+    if rte and pg==1 then
+        local dep=r.origin and r.origin.id or "****"
+        local dest=r.dest and r.dest.id or "****"
+        local runway=tostring(B777DR_backend_depRwy_out or ""):match("%d%d%a?") or "-----"
+        small[2]=line(" ORIGIN","DEST ")
+        large[3]=line(dep,dest)
+        small[4]=line(" RUNWAY","FLT NO ")
+        large[5]=line(runway,tostring(fmsModules.data.fltno or "----------"):sub(1,10))
+        small[6]=line(" ROUTE","CO ROUTE ")
+        large[7]=line("<REQUEST","----------")
+        small[10]=line(" ROUTE","----------------")
+        large[11]=line("<PRINT","ALTN>")
+        if id=="fmsL" or id=="fmsR" then B777DR_backend_page[id]=1 end
+    else
+        if rte then small[2]=line(" VIA","TO ") end
+        for j=1,5 do
+            local i=(pg-(rte and 2 or 1))*5+j
+            local w=r.legs[i]
+            local prev=i==1 and (active and w==active.legs[1] and anchor or r.origin) or r.legs[i-1]
+            if i==1 and draft and draft.direct then prev=draft.from or R.plane() end
+            local row=2*j+1
+            if w and w.gap then
+                large[row]=rte and line("THEN","*****") or line("*****")
+                small[row+1]="-- ROUTE DISCONTINUITY -"
+            elseif w then
+                local current=not (draft and draft.direct) and active and w==active.legs[1] and i==1
+                local color=current and "m" or (active and draft and active.legs[i]~=w and "h" or nil)
+                if rte then
+                    large[row]=line("DIRECT",w.id)..(color and ";"..color..string.format("%02d",#w.id) or "")
+                else
+                    local label=paint(w.id,color)
+                    local limit,shade=""
+                    if B777VN then limit,shade=B777VN.label(r,active,draft,w) end
+                    large[row]=label..string.rep(" ",math.max(0,24-#w.id-#limit))..paint(limit,shade)
+                    if prev and not prev.gap then
+                        local d=current and (seq and seq.range or R.distance(R.plane(),w)) or R.distance(prev,w)
+                        local course=(R.bearing(prev,w)+routeVar)%360
+                        if i==1 and draft and draft.direct and draft.course then course=draft.course
+                        elseif current and seq then course=(seq.course+routeVar)%360 end
+                        local heading=math.floor(course+0.5)%360
+                        small[row-1]=line(string.format(" %03d`",heading==0 and 360 or heading),
+                            w.ray and "" or string.format("%.0fNM       ",d))
+                    end
+                end
+            elseif i==#r.legs+1 then
+                large[row]=rte and line("-----","-----") or line("-----")
             end
-            line = line:sub(1, col - 1)..text..line:sub(col + #text)
         end
     end
-
-    table.sort(marks, function(a, b) return a.col > b.col end)
-    for i = 1, #marks do
-        local at = marks[i].col + marks[i].len
-        line = line:sub(1, at - 1)..";"..marks[i].color..
-               string.format("%02d", marks[i].len)..line:sub(at)
+    if not small[12]:find("DISCONTINUITY") then small[12]=string.rep("-",24) end
+    local left=exec and "<ERASE" or (not active and (rte and "<LEGS" or "<RTE 1") or "")
+    large[13]=line(left,not active and not exec and "ACTIVATE>" or rte and "LEGS>" or "RTE 1>")
+    if not rte and pg==1 and draft and draft.direct then
+        local from=draft.from~=nil
+        local crs=draft.course or draft.suggest
+        local value=crs and string.format("%03d",crs==0 and 360 or crs)..string.char(96) or "***"
+        small[12]=from and "---------- INTC CRS FROM" or "------------ INTC CRS TO"
+        large[13]=line("<ERASE",value..(draft.course and " " or ">"))
     end
-
-    return line
+    return labels and small or large
 end
-
-local function blankLine()
-    return BLANK
-end
-
-local function airportIdent(dataref)
-    if dataref and dataref:match("%a") then
-        return dataref:upper()
+for _,page in ipairs({"LEGS","RTE1"}) do
+    local rte=page=="RTE1"
+    if not rte then
+        fmsPages.LEGS=createPage("LEGS")
+        fmsFunctionsDefs.LEGS={}
     end
-    return nil
-end
-
-local function routePoints()
-    return airportIdent(B777DR_backend_depIcao_out),
-           airportIdent(B777DR_backend_arrIcao_out)
-end
-
--- the page is read only: the line select keys only offer page changes
-local function legsPage(fmsID, pgNo)
-    local dep, arr = routePoints()
-
-    local page = {}
-    page[1] = render{{4, "ACT RTE 1 LEGS", "c"}, {22, "1/1"}}
-
-    if not dep and not arr then
-        page[2]  = blankLine()
-        page[3]  = blankLine()
-        page[4]  = blankLine()
-        page[5]  = blankLine()
-        page[6]  = render{{4, "ROUTE NOT ENTERED"}}
-        page[7]  = blankLine()
-        page[8]  = blankLine()
-        page[9]  = blankLine()
-        page[10] = blankLine()
-        page[11] = blankLine()
-        page[12] = blankLine()
-    else
-        local origin = dep or "----"
-        local destination = arr or "----"
-
-        page[2]  = render{{2, origin, "m"}, {21, "----", "g"}}
-        page[3]  = render{{2, "-----"}, {20, "-----"}}
-        page[4]  = blankLine()
-        page[5]  = render{{2, "-----"}}
-        page[6]  = blankLine()
-        page[7]  = blankLine()
-        page[8]  = render{{2, destination, "m"}, {21, "----", "g"}}
-        page[9]  = blankLine()
-        page[10] = blankLine()
-        page[11] = blankLine()
-        page[12] = blankLine()
+    local t=fmsPages[page]
+    t.getNumPages=function()
+        local r=R.view()
+        return count(r.legs)+(rte and 1 or 0)
     end
-
-    page[13] = render{{1, "<INDEX"}, {19, "RTE 1>"}}
-    return page
+    t.getPage=function(self,pg,id) return R.page(pg,id,rte,false) end
+    t.getSmallPage=function(self,pg,id) return R.page(pg,id,rte,true) end
 end
-
-fmsPages["LEGS"] = createPage("LEGS")
-
-fmsPages["LEGS"].getPage = function(self, pgNo, fmsID)
-    return legsPage(fmsID, pgNo)
-end
-
-fmsPages["LEGS"].getSmallPage = function(self, pgNo, fmsID)
-    local dep, arr = routePoints()
-
-    local page = {}
-    for i = 1, 13 do page[i] = blankLine() end
-
-    page[1] = render{{22, "1/1"}}
-    page[2] = render{{2, " ACT RTE 1 LEGS"}}
-
-    if not dep and not arr then
-        page[5] = render{{4, "ROUTE NOT ENTERED"}}
-    else
-        page[3]  = render{{2, " ORIGIN"}}
-        page[5]  = render{{2, " VIA"}}
-        page[8]  = render{{2, " DESTINATION"}}
-    end
-
-    page[13] = render{{1, "------------------------"}}
-    return page
-end
-
-fmsPages["LEGS"].getNumPages = function(self, fmsID)
-    return 1
-end
-
-fmsFunctionsDefs["LEGS"] = {}
-fmsFunctionsDefs["LEGS"]["L6"] = {"setpage", "INITREF"}
-fmsFunctionsDefs["LEGS"]["R6"] = {"setpage", "RTE1"}

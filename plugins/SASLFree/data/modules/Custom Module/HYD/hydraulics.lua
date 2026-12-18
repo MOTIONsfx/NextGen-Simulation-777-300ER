@@ -50,7 +50,7 @@ system_load = createGlobalPropertyfa("Strato/777/hydraulics/sys_load", {0, 0, 0}
 hyd_pressure = createGlobalPropertyia("Strato/777/hydraulics/press", {50, 50, 50}) --this dataref is shared bc we need it to be readable from xtlua smh
 demand_pumps_state = createGlobalPropertyia("Strato/777/hydraulics/pump/demand/state", {0, 0, 0, 0})
 demand_pumps_actual = createGlobalPropertyia("Strato/777/hydraulics/pump/demand/actual", {0, 0, 0, 0})
-demand_pumps_past = createGlobalPropertyia("Strato/777/hydraulics/pump/demand/past", {0, 0, 0, 0}) --this is needed for accurate schematic update on the hydraulic page of eicas since it happens with a 2/3 second delay irl
+demand_pumps_past = createGlobalPropertyia("Strato/777/hydraulics/pump/demand/past", {0, 0, 0, 0})
 hyd_ovht_demand = createGlobalPropertyfa("Strato/777/hydraulics/pump/demand/ovht", {0, 0, 0, 0})
 hyd_fail_demand = createGlobalPropertyia("Strato/777/hydraulics/pump/demand/fail", {0, 0, 0, 0})
 demand_fault = createGlobalPropertyia("Strato/777/hydraulics/pump/demand/fault", {0, 0, 0, 0}) --status of the light itself
@@ -63,41 +63,21 @@ hyd_ovht_primary = createGlobalPropertyfa("Strato/777/hydraulics/pump/primary/ov
 hyd_fail_primary = createGlobalPropertyia("Strato/777/hydraulics/pump/primary/fail", {0, 0, 0, 0})
 primary_fault = createGlobalPropertyia("Strato/777/hydraulics/pump/primary/fault", {0, 0, 0, 0})
 
-tmp = 0 --For updating hydraulic pressure
-t = tmp --For EICAS
-t1 = tmp --For updating temperatures
+local t1 = 0 --For updating temperatures
 
 hyd_temp = {0, 0, 0}
-fuel_temp = {0, 0, 0} --Will be implemented later
 
 brake_qty_past = {0, 0}
-load_past = {0, 0, 0}
 
-primary_start_time = {0, 0, 0, 0}
-demand_start_time = {0, 0, 0, 0}
+-- Quantity status is shared by STAT, HYD and the upper EICAS.
+-- 0 normal, 1 low, 2 refill, 3 overfill. Pump indications are -1 failed, 0 off, 1 pressurized, 2 invalid.
+local quantityStatus = createGlobalPropertyia("Strato/777/hydraulics/qty_status", {0, 0, 0})
+local primaryInd = createGlobalPropertyia("Strato/777/hydraulics/pump/primary/indication", {0, 0, 0, 0})
+local demandInd = createGlobalPropertyia("Strato/777/hydraulics/pump/demand/indication", {0, 0, 0, 0})
 
---Left ACMP low pressure logic
-L_ACMP_time = -16 -- time when pressure reached 2400 psi with both pumps on
-L_ACMP_engage = false --engage due to low pressure
+include("HYD/hydraulic_network.lua")
+HydNetwork.bind(primaryInd, demandInd)
 
---ADP touchdown logic
-ADP_speedbrake_retract = -6
-ADP_touchdown = false
---ADP low pressure logic
-ADP_time = -16
-ADP_engage = false
---
-ADP_onground_past = 0
-ADP_leave_ground_time = -16
---Other ADP logic
-ADP_flap_past = 0
-ADP_flap_pump = 2
-
---Right ACMP low pressure logic
-R_ACMP_time = -16 -- time when pressure reached 2400 psi with both pumps on
-R_ACMP_engage = false
-
-temp_acc = {0, 0, 0}
 hyd_qty_initial = {0.98, 0.95, 0.97}
 
 function GetMaxHydPress() --since some things are driven by all 3 hydraulic systems, we need to know the maximum pressure
@@ -107,9 +87,18 @@ function GetMaxHydPress() --since some things are driven by all 3 hydraulic syst
 	return math.max(get(pressure_L), get(pressure_C), get(pressure_R))
 end
 
-function GetPrimaryPumpState(idx) --this function defines primary pump logic.
+local sourceCount=globalPropertyf("Strato/777/electrical/online_sources")
+local shedC2=globalPropertyf("Strato/777/electrical/c2_shed")
+local duct=globalPropertyfa("Strato/777/air/duct_press")
+local electricalReady=globalPropertyf("Strato/777/electrical/ready")
+local mainAC={globalPropertyf("Strato/777/cockpit/elec/left_main_bus_volts"),
+              globalPropertyf("Strato/777/cockpit/elec/right_main_bus_volts")}
+function HydraulicAC(side)
+    if get(electricalReady)~=1 then return IsAcConnected()==1 end
+    return get(mainAC[side])>30
+end
+function GetPrimaryPumpState(idx)
 	local pump_state = globalPropertyiae("Strato/777/hydraulics/pump/primary/state", idx)
-	local apu_running = globalPropertyi("sim/cockpit2/electrical/APU_running")
 	local fault = globalPropertyiae("Strato/777/hydraulics/pump/primary/fail", idx) 
 	if get(fault) == 1 then
 		return -1
@@ -119,217 +108,58 @@ function GetPrimaryPumpState(idx) --this function defines primary pump logic.
 			return 1
 		end
 	elseif idx == 2 then
-		if IsAcConnected() == 1 and get(pump_state) == 1 then
+		if HydraulicAC(1) and get(pump_state) == 1 then
 			return 1
 		end
-	elseif idx == 3 then 
-		if get(globalPropertyi("sim/flightmodel/failures/onground_any")) == 1 and get(pump_state) == 1 then
-			if get(engine_1_n2) < HYD_EDP_MIN_N2 and get(engine_2_n2) < HYD_EDP_MIN_N2 then
-				if get(apu_running) == 1 and IsAcConnected() == 1 then
-					return 1
-				end
-			elseif get(engine_1_n2) > HYD_EDP_MIN_N2 and get(engine_2_n2) > HYD_EDP_MIN_N2 and IsAcConnected() == 1 then --C2 pump only activates when there are 2 power sources
-				return 1
-			end
-		elseif get(on_ground) == 0 and get(pump_state) == 1 then
-			if IsAcConnected() == 1 then
-				return 1
-			end
-		end
-	else
-		if get(pump_state) == 1 and get(engine_2_n2) >= HYD_EDP_MIN_N2 then
+	elseif idx == 3 then
+        -- FCOM 13.20.2. One source feeding two buses is still one source.
+        if get(pump_state)==1 and HydraulicAC(2) and get(sourceCount)>0 then
+            local c1=globalPropertyiae("Strato/777/hydraulics/pump/primary/state",2)
+            if get(c1)==0 or get(shedC2)==0 then return 1 end
+        end
+    else
+        if get(pump_state) == 1 and get(engine_2_n2) >= HYD_EDP_MIN_N2 then
 			return 1
 		end
 	end
 	return 0
 end
 
-function GetDemandPumpState(idx, primary_state)
-	local fault = globalPropertyiae("Strato/777/hydraulics/pump/demand/fail", idx) 
-	if get(fault) == 1 then
-		return -1
-	end
-	if IsAcConnected() == 1 then
-		local demand_state = globalPropertyiae("Strato/777/hydraulics/pump/demand/state", idx)
-		local demand_2 = globalPropertyiae("Strato/777/hydraulics/pump/demand/state", 2)
-		if get(demand_state) == 2 then --if the pump is on, it's on
-			if idx ~= 3 then 
-				return 1
-			else
-				if get(demand_2) ~= 2 then --C1 and C2 pumps can't work together for continuous amount of time
-					return 1
-				end
-			end
-		elseif get(demand_state) == 1 then --auto mode logic
-			local sys_idx = GetSysIdx(idx)
-			local pressure = globalPropertyiae("Strato/777/hydraulics/press", sys_idx)
-			local h_load = globalPropertyfae("Strato/777/hydraulics/sys_load", sys_idx)
-			local flt_state = GetFltState()
-			if flt_state == 1 and idx == 2 or flt_state == 1 and idx == 3 then --turn ADPs on if we are taking off
-				return 1
-			else
-				if idx == 1 then
-					if get(ias) > 60 and get(ra_pilot) <= 30 or get(ias) > 60 and get(ra_copilot) <= 30 then --Getting ready for deploying them speedbrakes
-						return 1
-					elseif get(pressure) < 2800 then --Low pressure logic
-						if L_ACMP_engage == false then
-							L_ACMP_engage = true
-						end
-						return 1
-					elseif L_ACMP_engage == true and get(pressure) >= 2800 then
-						if primary_state == 1 then
-							L_ACMP_time = get(c_time)
-							L_ACMP_engage = false
-						end
-						return 1
-					elseif L_ACMP_engage == false and get(pressure) >= 2800 and get(c_time) < L_ACMP_time + 15 then
-						return 1
-					end
-				elseif idx == 2 or idx == 3 then
-					--Acquiring state of the second primary pump in the system
-					local primary_state_second = 0
-					if idx == 2 then
-						primary_state_second = globalPropertyiae("Strato/777/hydraulics/pump/primary/actual", 2)
-					else
-						primary_state_second = globalPropertyiae("Strato/777/hydraulics/pump/primary/actual", 3)
-					end
-					--Acquiring state of the second demand pump in the system
-					local demand_second = 0
-					if idx == 2 then
-						demand_second = globalPropertyiae("Strato/777/hydraulics/pump/demand/state", 3)
-					else
-						demand_second = globalPropertyiae("Strato/777/hydraulics/pump/demand/state", 2)
-					end
-					--Updating touchdown logic for air driven demand pumps
-					if get(ias) > 80 and get(ra_pilot) <= 30 or get(ias) > 80 and get(ra_copilot) <= 30 then
-						ADP_touchdown = true
-					elseif get(ias) <= 80 and ADP_touchdown == true then
-						if get(speedbrake_handle) <= 0 then
-							ADP_touchdown = false
-							ADP_speedbrake_retract = get(c_time)
-						end
-					elseif ADP_touchdown == true and get(ra_pilot) >= 30 or ADP_touchdown == true and get(ra_copilot) >= 30 then --if we've gone around, set touchdown to false
-						ADP_touchdown = false
-					end
-					if (idx == 2 and get(demand_state) > 0) or (idx == 3 and get(demand_second) == 0) then
-						--Updating ADP low pressure logic
-						if get(pressure) < 2400 then
-							ADP_engage = true
-						elseif ADP_engage == true and get(pressure) >= 2700 then
-							if primary_state == 1 and get(primary_state_second) == 1 then
-								ADP_time = get(c_time)
-								ADP_engage = false
-							end
-						end
-						--ADP low pressure logic
-						if ADP_engage == false and get(pressure) >= 2700 and get(c_time) < ADP_time + 15 or ADP_engage == true then --Keep pump working until 15 seconds pass from the moment when pressure has reached 2700 psi
-							return 1
-						end
-					end
-					--Takeoff logic
-					if get(on_ground) ~= ADP_onground_past then
-						if get(on_ground) == 0 and ADP_onground_past == 1 then
-							ADP_leave_ground_time = get(c_time) --saving time we left the ground for correct logic
-						end
-						ADP_onground_past = get(on_ground)
-					end
-					if get(act_press) > 0 then
-						return 1
-					end
-					local flap_tgt = globalPropertyf("Strato/777/flaps/tgt")
-					--ADP flap movement logic
-					if get(flap_tgt) == math.abs(Round(get(flaps), 2)) and ADP_flap_past ~= math.abs(Round(get(flaps), 2)) then
-						ADP_flap_past = math.abs(Round(get(flaps), 2))
-						if ADP_flap_pump == 2 then
-							ADP_flap_pump = 3
-						else
-							ADP_flap_pump = 2
-						end
-					end
-					if get(flap_tgt) ~= math.abs(Round(get(flaps), 2)) then --engage adequate ADP when extending flaps
-						if idx == ADP_flap_pump then
-							return 1
-						end
-						ADP_flap_past = math.abs(Round(get(flaps), 2))
-					end
-					--After takeoff logic
-					if get(c_time) < ADP_leave_ground_time + 10 then
-						return 1
-					end
-					if get(on_ground) == 0 and get(flaps) > 0 and get(demand_second) == 0 then --preparing for some autoslat demand
-						return 1
-					end
-					--ADP after landing logic
-					if ADP_touchdown == true or get(c_time) < ADP_speedbrake_retract + 5 then --Engage during landing and when the pressure is low 
-						return 1
-					end
-				elseif idx == 4 then
-					if get(ra_pilot) <= 30 or get(ra_copilot) <= 30 then --preparing for brake demand if rto happens
-						return 1
-					elseif get(pressure) < 2800 then --low pressure logic
-						if R_ACMP_engage == false then
-							R_ACMP_engage = true
-						end
-						return 1
-					elseif R_ACMP_engage == true and get(pressure) >= 2800 then
-						if primary_state == 1 then
-							R_ACMP_time = get(c_time)
-							R_ACMP_engage = false
-						end
-						return 1
-					elseif R_ACMP_engage == false and get(pressure) >= 2800 and get(c_time) < R_ACMP_time + 15 then
-						return 1
-					end
-				end
-			end
-		end
-	end
-	return 0
+function GetDemandPumpState(idx)
+    return get(demand_pumps_actual,idx)
 end
 
-function UpdateActualState()
-	for i=1,4 do
-		local primary_actual = globalPropertyiae("Strato/777/hydraulics/pump/primary/actual", i)
-		local demand_actual = globalPropertyiae("Strato/777/hydraulics/pump/demand/actual", i)
-		local primary_state = GetPrimaryPumpState(i)
-		set(primary_actual, primary_state)
-		set(demand_actual, GetDemandPumpState(i, primary_state))
-	end
+function UpdateHydIndications()
+    local ground = get(on_ground) == 1
+    for i = 1, 3 do
+        -- AMM 29-30-00-006. Remove float32 representation noise without
+        -- rounding to the two display digits before comparing thresholds.
+        local q = Round(get(hyd_qty, i), 6)
+        local status = 0
+        if q <= 0.40 or (get(quantityStatus, i) == 1 and q <= 0.42) then
+            status = 1
+        elseif ground and q <= 0.75 then
+            status = 2
+        elseif ground and q >= 1.20 then
+            status = 3
+        end
+        set(quantityStatus, status, i)
+    end
 end
 
-function GetTotalPumpsWorking()
-	local num = 0
-	for i=1,4 do
-		local primary_state = globalPropertyiae("Strato/777/hydraulics/pump/primary/actual", i)
-		local demand_state = globalPropertyiae("Strato/777/hydraulics/pump/demand/actual", i)
-		if get(primary_state) == 1 then
-			num = num + 1
-		end
-		if get(demand_state) == 1 then
-			num = num + 1
-		end
-	end
-	return num
-end
-
-function GetNWorkingHydPumps(sys_num)
-	pumps = {{1}, {2, 3}, {4}}
-	n_pumps = {1, 2, 1}
-	local num = 0
-	for i=1,n_pumps[sys_num] do
-		local primary_state = globalPropertyiae("Strato/777/hydraulics/pump/primary/actual", pumps[sys_num][i])
-		local demand_state = globalPropertyiae("Strato/777/hydraulics/pump/demand/actual", pumps[sys_num][i])
-		if get(primary_state) == 1 then
-			num = num + 1
-		end
-		if get(demand_state) == 1 then
-			num = num + 1
-		end
-	end
-	return num
+function GetNWorkingHydPumps(sys)
+    local count=0
+    for i=1,4 do
+        if GetSysIdx(i)==sys then
+            if HydNetwork.feedsMain(i) then count=count+1 end
+            if get(demand_pumps_actual,i)==1 then count=count+1 end
+        end
+    end
+    return count
 end
 
 function UpdateSysLoad()
+	for i=1,3 do set(system_load,0,i) end
 	local sys_operative = {} --All indexes of systems that have at least 1 pump working go here
 	local n_sys_operative = 0
 	--Counting operative hydraulic systems
@@ -371,156 +201,46 @@ function UpdateSysLoad()
 	end
 end
 
+local coolingTanks = {1, 3, 3}
+local coolingFuel = {2268, 3311, 2268}
+local tankFuel = globalPropertyfa("sim/flightmodel/weight/m_fuel")
 function UpdateTemperatures(delay)
-	if t1 + delay <= get(c_time) then
-		local fuel_reqd = 50 --fuel required for sufficient cooling
-		local pumps_on_total = GetTotalPumpsWorking()
-		cooling_tanks = {1, 3, 3, 3}
-		fuel_reqd_max = {2268, 3311, 2268}
-		for i=1,4 do
-			local primary_fail = globalPropertyiae("Strato/777/hydraulics/pump/primary/fail", i) 
-			local demand_fail = globalPropertyiae("Strato/777/hydraulics/pump/demand/fail", i) 
-			--pump temperatures, states
-			--overheat datarefs for eicas
-			local primary_ovht = globalPropertyfae("Strato/777/hydraulics/pump/primary/ovht", i)
-			local demand_ovht = globalPropertyfae("Strato/777/hydraulics/pump/demand/ovht", i)
-			local primary_state = globalPropertyiae("Strato/777/hydraulics/pump/primary/actual", i)
-			local primary_past = globalPropertyiae("Strato/777/hydraulics/pump/primary/past", i)
-			local demand_state = globalPropertyiae("Strato/777/hydraulics/pump/demand/actual", i)
-			local demand_past = globalPropertyiae("Strato/777/hydraulics/pump/demand/past", i)
-			--hydarulic system related things
-			local sys_idx = GetSysIdx(i)
-			local pressure = globalPropertyiae("Strato/777/hydraulics/press", sys_idx)
-			local tk_weight = globalPropertyfae("sim/flightmodel/weight/m_fuel", cooling_tanks[i]) --weight of the fuel tank used to cool the system
-			local pumps_on = GetNWorkingHydPumps(sys_idx)
-			--Calculating fuel required for cooling a hydraulic system
-			if get(oat) > 0 then
-				fuel_reqd = fuel_reqd_max[sys_idx] * (get(oat) / 15)
-			end
-			--Timer from the start of the pump to be able to fail it properly when turning on with overheating fluid
-			if get(demand_state) == 1 and get(demand_past) == 0 then
-				demand_start_time[i] = get(c_time)
-			end
-			if get(primary_state) == 1 and get(primary_past) == 0 then
-				primary_start_time[i] = get(c_time)
-			end
-			--Calculating temperatures
-			if get(tk_weight) < fuel_reqd then
-				hyd_temp[sys_idx] = hyd_temp[sys_idx] + (fuel_reqd * 15 / get(oat) - get(tk_weight)) * (pumps_on * 0.01 - (hyd_temp[sys_idx] - get(oat)) * 0.0001 * get(tas) * 0.2) / 2267
-			else
-				hyd_temp[sys_idx] = hyd_temp[sys_idx] + (get(oat) - hyd_temp[sys_idx]) * 0.01
-			end
-			if hyd_temp[sys_idx] > 80 then
-				if get(c_time) > primary_start_time[i] + 10 and get(primary_state) == 1 then
-					set(primary_fail, 1)
-				end
-				if get(c_time) > demand_start_time[i] + 10 and get(demand_state) == 1 then
-					set(demand_fail, 1)
-				end
-			elseif hyd_temp[sys_idx] > 70 then
-				if get(primary_state) == 1 and get(c_time) > primary_start_time[i] + 2 then
-					set(primary_ovht, 1)
-				end
-				if get(demand_state) == 1 and get(c_time) > demand_start_time[i] + 2 then
-					set(demand_ovht, 1)
-				end
-			elseif hyd_temp[sys_idx] <= 70 then
-				set(primary_ovht, 0)
-				set(demand_ovht, 0)
-			end
-		end
-		t1 = get(c_time)
-	end
+    local now = get(c_time)
+    if now < t1 then t1 = now end
+    if now - t1 >= delay then
+        -- Integrate once per circuit, including center. Avoid division by
+        -- ambient temperature when crossing zero degrees.
+        local ambient = get(oat)
+        for sys = 1, 3 do
+            local fuel = get(tankFuel, coolingTanks[sys])
+            local required = coolingFuel[sys] * math.max(0, ambient) / 15
+            local excess = hyd_temp[sys] - ambient
+            if fuel < required and fuel < coolingFuel[sys] then
+                local heat = GetNWorkingHydPumps(sys) * 0.01
+                local cooling = excess * 0.00002 * get(tas)
+                hyd_temp[sys] = hyd_temp[sys] + (coolingFuel[sys] - fuel) * (heat - cooling) / 2267
+            else
+                hyd_temp[sys] = hyd_temp[sys] - excess * 0.01
+            end
+        end
+        t1 = now
+    end
 end
 
-function UpdatePressure(delay) --Updates hydraulic pressure based on quantity, working pumps, etc
-	if tmp + delay <= get(c_time) then
-		for i=1,4 do
-			local pumps_on = 0
-			local sys_idx = GetSysIdx(i)
-			local pressure = globalPropertyiae("Strato/777/hydraulics/press", sys_idx)
-			local quantity = globalPropertyfae("Strato/777/hydraulics/qty", sys_idx)
-			local pumps_on = GetNWorkingHydPumps(sys_idx)
-			if pumps_on > 0 and round(get(t_phi) / 180) % 2 == 0 then
-				local primary_temp = globalPropertyfae("Strato/777/hydraulics/pump/primary/ovht", i) 
-				local demand_temp = globalPropertyfae("Strato/777/hydraulics/pump/demand/ovht", i)
-				local primary_fail = globalPropertyiae("Strato/777/hydraulics/pump/primary/fail", i) 
-				local demand_fail = globalPropertyiae("Strato/777/hydraulics/pump/demand/fail", i) 
-				local desired_pressure = 0
-				local increase = 0
-				local load_total = get(system_load, sys_idx)
-				if load_total >= load_past[sys_idx] then
-					load_total = load_total - load_past[sys_idx]
-				else
-					load_total = 0
-				end
-				local decrease = 500 * load_total + bool2num(i ~= 2) * round(math.random(-1, 1)) * 10 --decrease due to performance degradation when overheating and due to change in load
-				if i ~= 2 then
-					load_past[sys_idx] = get(system_load, sys_idx)
-				end
-				local total_pumps = GetTotalPumpsWorking()
-				if get(primary_temp) >= 75 and get(primary_fail) == 0 or get(demand_temp) >= 75 and get(demand_fail) == 0 then
-					decrease = decrease + 400 / pumps_on
-				end
-				if get(pressure) < 2700 then
-					increase = 80 * (1 - get(system_load, sys_idx) / total_pumps) --pressure increase would vary depending on load
-				else
-					increase = 20 * (1 - get(system_load, sys_idx) / total_pumps)
-				end
-				if i == 2 or i == 3 then
-					desired_pressure = (3000 + 50 * (pumps_on - 1)) * round(get(quantity)) + 40 - decrease --Center hydraulic system is more powerful than others
-				else
-					desired_pressure = (3000 + 100 * (pumps_on - 1)) * round(get(quantity)) - decrease
-				end
-				if get(pressure) < desired_pressure then
-					if round(get(pressure)+increase*pumps_on) <= desired_pressure then
-						set(pressure, get(pressure)+increase*pumps_on)
-					else
-						set(pressure, desired_pressure)
-					end
-				else
-					if get(pressure) - 15 >= desired_pressure then
-						set(pressure, get(pressure)-15)
-					else
-						set(pressure, desired_pressure)
-					end
-				end
-			else
-				local desired_pressure = 50 * round(get(quantity)) --default pressure is 50 psi unless more than half of the fluid leaks out
-				if get(pressure) > desired_pressure then
-					local decrement = 95
-					if get(pressure) < 300 then
-						decrement = 15
-					end
-					if i == 1 or i == 4 then
-						if get(pressure)-decrement >= desired_pressure then
-							set(pressure, get(pressure)-decrement)
-						else
-							set(pressure, desired_pressure)
-						end
-					else
-						if pumps_on == 0 or round(get(t_phi) / 180) % 2 == 1 then
-							if get(pressure)-decrement >= desired_pressure then
-								set(pressure, get(pressure)-decrement)
-							else
-								set(pressure, desired_pressure)
-							end
-						end
-					end
-				end
-			end
-		end
-		tmp = get(c_time)
-	end
-end
-
+local fluidTime=0
 function UpdateQuantity()
+    local now=get(c_time)
+    local dt=math.max(0,now-fluidTime)
+    fluidTime=now
 	press_max = {3050, 3290, 3050}
 	for i=1,3 do
 		local h_temp = hyd_temp[i]
 		local qty = globalPropertyfae("Strato/777/hydraulics/qty", i)
 		local press = globalPropertyiae("Strato/777/hydraulics/press", i)
-		local qty_initial = hyd_qty_initial[i]
+		local lost = HydNetwork.leak(i,dt)
+        hyd_qty_initial[i] = math.max(0,hyd_qty_initial[i]-lost)
+        if lost>0 then set(qty,math.max(0,get(qty)-lost)) end
+        local qty_initial = hyd_qty_initial[i]
 		local increase = 0
 		if i == get(brake_sys) then
 			local brake_load = globalPropertyfae("Strato/777/gear/brake_load", get(brake_sys) - 1)
@@ -528,34 +248,45 @@ function UpdateQuantity()
 			brake_qty_past[1] = get(brake_qty_L)
 			brake_qty_past[2] = get(brake_qty_R)
 			hyd_qty_initial[i] = hyd_qty_initial[i] + increase
-			increase = increase - 0.03 * ((get(press) - 50) / press_max[i] + 3 * (get(system_load, i) - get(brake_load) * 0.3))
+			increase = increase - 0.03 * (math.max(0,get(press) - 50) / press_max[i] + 3 * (get(system_load, i) - get(brake_load) * 0.3))
 		else
-			--increase = - 0.03 * ((get(press) - 50) / press_max[i] + 4 * get(system_load, i))
+			--increase = - 0.03 * (math.max(0,get(press) - 50) / press_max[i] + 4 * get(system_load, i))
 		end
 		if math.abs(h_temp - get(oat)) >= 20 then --the higher the temperature, the higher the oil density => qty will increase with temperature
 			increase = increase + math.floor((h_temp - get(oat)) / 20) * 0.03
 		end
 		if get(qty) ~= qty_initial + increase then
-			set(qty, get(qty) + (qty_initial + increase - get(qty)) * 0.01) --It takes time for the quantity to change
+			set(qty, get(qty) + (qty_initial + increase - get(qty)) * (1-math.exp(-0.6*dt)))
 		end
-		if get(qty) < 0.2 then
-			set(qty, 0.2)
+		if get(qty) < 0 then
+			set(qty, 0)
 		end
 	end
 end
 
+local initialized=false
 function update()
+    if not initialized then
+        onAirportLoaded()
+        if not initialized then return end
+    end
 	UpdateSysLoad()
 	UpdateQuantity()
-	UpdateActualState()
-	UpdateTemperatures(0.5)
-	UpdatePressure(0.5)
+    UpdateTemperatures(0.5)
+    HydNetwork.update(duct,false)
+	UpdateHydIndications()
 end
 
 function onAirportLoaded() --set all the pressures and pumps to normal if engines are running
 	local mixture = globalPropertyf("sim/cockpit2/engine/actuators/mixture_ratio_all")
-	ADP_onground_past = get(on_ground)
-	if get(mixture) == 1 then
+    -- XTLua publishes duct pressure after SASL constructs the components.
+    -- Defer the initial solve until both inputs exist, including on reload.
+    initialized=type(get(duct,1))=="number" and type(get(duct,2))=="number"
+    if not initialized then return end
+    fluidTime,t1=get(c_time),get(c_time)
+    HydNetwork.reset(fluidTime)
+    for i = 1, 3 do set(quantityStatus, 0, i) end
+    if get(mixture) == 1 then
 		for i=1,4 do
 			local demand = globalPropertyiae("Strato/777/hydraulics/pump/demand/state", i)
 			local primary = globalPropertyiae("Strato/777/hydraulics/pump/primary/state", i)
@@ -566,6 +297,6 @@ function onAirportLoaded() --set all the pressures and pumps to normal if engine
 			set(primary, 1)
 		end
 	end
+    HydNetwork.update(duct,true)
+    UpdateHydIndications()
 end
-
-onAirportLoaded()

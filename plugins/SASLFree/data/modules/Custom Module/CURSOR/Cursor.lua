@@ -25,8 +25,9 @@ onMouseMove = function(comp, x, y, button, px, py)
 end
 
 
+local route=globalPropertyfa("Strato/777/controls/display_route")
 function draw()
-	if get(battery) == 1 and get(eicas_mode) == 10 then
+	if get(battery) == 1 and get(eicas_mode) == 10 and (get(route,6)==0 or get(route,7)==0) then
 		setClipArea(0, 0, 4096, 4096) 
 		sasl.gl.drawTexture(
 			cursors.cpt_default.texture, 

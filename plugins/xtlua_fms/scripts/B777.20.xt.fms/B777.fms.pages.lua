@@ -50,6 +50,8 @@ dofile("activepages/B777.fms.pages.selwpt.lua")
 dofile("activepages/B777.fms.pages.index.lua")
 dofile("activepages/B777.fms.pages.initref.lua")
 dofile("activepages/B777.fms.pages.navrad.lua")
+dofile("B777.route.lua")
+dofile("B777.vnav.lua")
 dofile("activepages/B777.fms.pages.rte1.lua")
 dofile("activepages/B777.fms.pages.deparrindex.lua")
 dofile("activepages/B777.fms.pages.departures.lua")
@@ -530,7 +532,7 @@ function fmsFunctions.setdata(fmsO,value)
 			else
 				--if inputFt < 43000 then
 				--	if crzalt ~= "*****" then
-				if inputFt < tonumber(fmsModules["data"].crzalt) and inputFt >= 1000 then
+				if inputFt < (tonumber(fmsModules["data"].crzalt) or 43101) and inputFt >= 1000 then
 					print("valid")
 					fmsModules["data"].crzalt = tostring(inputFt)
 					fmsO["scratchpad"] = ""
@@ -592,32 +594,6 @@ function fmsFunctions.setdata(fmsO,value)
 				--timer_start = simDRTime unnecessary?
 			end
 		end
-		return
-	elseif value == "vref1" then
-		fmsO["scratchpad"]=string.format("25/%3d", B777DR_airspeed_Vf25)
-		return
-	elseif value == "vref2" then
-		fmsO["scratchpad"]=string.format("30/%3d", B777DR_airspeed_Vf30)
-		return
-	elseif value == "flapspeed" then
-		if fmsO["scratchpad"]=="" then
-			B777DR_airspeed_VrefFlap=0
-			setFMSData(value,"")
-			return
-		end
-		local vref=tonumber(string.sub(fmsO["scratchpad"],4))
-		if vref==nil or vref<110 or vref>180 then
-			fmsModules[fmsO.id]:notify("entry", entryMsgs[6]) -- INVALID ENTRY
-			return
-		end
-		B777DR_airspeed_Vref=vref
-		print(string.sub(fmsO["scratchpad"],1,2))
-		if string.sub(fmsO["scratchpad"],1,2) == "25" then
-			B777DR_airspeed_VrefFlap=1
-		else
-			B777DR_airspeed_VrefFlap=2
-		end	
-		setFMSData(value,fmsO["scratchpad"])
 		return
 	elseif value == "drag_ff" then
 		if fmsO["scratchpad"] == "ARM" then
@@ -1016,7 +992,7 @@ function fmsFunctions.selectWPT(fmsO, wpt)
 	if string.match(fmsPages["SELWPT"]:getPage(fmsModules[fmsO.id]["pgNo"], fmsO.id)[wpt*2+3], '%d%d%d') then
 		B777DR_backend_selwpt_pickedWpt[fmsO.id] = wpt
 		print("selected. returning to previous: "..fmsModules[fmsO.id]["prevPage"])
-		fmsFunctions["setpage"](fmsO,fmsModules[fmsO.id]["prevPage"])
+		fmsFunctions["setpage_no"](fmsO,fmsModules[fmsO.id]["prevPage"])
 	else
 		fmsModules[fmsO.id]:notify("advs", advsMsgs[18]) -- KEY/FUNCTION INOP
 	end
@@ -1132,11 +1108,11 @@ function fmsFunctions.setpage2(fmsO, value)
 		if fmsO.id ~= "fmsC" then
 			local excludedPages = "EFISCTL152, EFISOPTIONS152, EICASMODES, EICASSYN, INDEX, SELWPT"
 			local idNum = fmsO.id == "fmsL" and 0 or 1
+			B777DR_cdu_act[idNum] = 1
 			if excludedPages:match(fmsModules[fmsO.id]["prevPage"]:sub(1, -3)) then
-				B777DR_cdu_act[idNum] = 1
 				fmsFunctions["setpage"](fmsO,"IDENT")
 			else
-				fmsFunctions["setpage"](fmsO,fmsModules[fmsO.id]["prevPage"])
+				fmsFunctions["setpage_no"](fmsO,fmsModules[fmsO.id]["prevPage"])
 			end
 			if simDR_fms_line13[fmsO.id]:match("DATA OUT OF DATE")then
 				fmsModules[fmsO.id]:notify("alert", alertMsgs[16]) -- NAV DATA OUT OF DATE

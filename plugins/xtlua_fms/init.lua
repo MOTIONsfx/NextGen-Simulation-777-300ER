@@ -411,8 +411,10 @@ function namespace_read(table,key)
 	if var ~= nil then
 		return var
 	end
-	if table.parent ~= nil then
-		return table.parent[key]
+	-- A wrapped child table has no parent. Indexing it here recurses on a cache miss.
+	local parent = rawget(table, "parent")
+	if parent ~= nil then
+		return parent[key]
 	end
 	return nil
 end

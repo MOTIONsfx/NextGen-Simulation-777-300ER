@@ -55,6 +55,14 @@ end
 function keyDown(fmsModule, key) -- only page keys have delay, not entry ones
 
   if getSimConfig("FMC", "unlocked") == 1 then
+    local c=fmsModules[fmsModule]
+    if B777Route and c and fmsModule~="fmsC" and B777DR_cdu_act[fmsModule=="fmsL" and 0 or 1]==1 then
+      if key=="legs" or key=="fpln" or key=="index" or key=="prog" or key=="navrad" or key=="menu" or key=="fix" or key=="clb" then
+        B777Route.leave(c)
+      elseif B777Route.key(c,key) then
+        return
+      end
+    end
     print(fmsModule.. " do " .. key)
 
     if key=="menu" then -- MENU
@@ -95,11 +103,11 @@ function keyDown(fmsModule, key) -- only page keys have delay, not entry ones
         fmsModules[fmsModule].targetpgNo = 1
         switchCustomMode()]]
       elseif key=="des" then -- VNAV
-        fmsModules[fmsModule]:notify("advs", advsMsgs[18]) -- KEY/FUNCTION INOP
+        if B777Route then B777Route.leave(fmsModules[fmsModule]) end
+        fmsModules[fmsModule].targetPage="VNAV"
+        fmsModules[fmsModule].targetpgNo=math.max(1,math.min(3,vnPhase or 1))
+        switchCustomMode()
         return
-        --[[fmsModules[fmsModule].targetPage = "VNAV"
-        fmsModules[fmsModule].targetpgNo = 1
-        switchCustomMode()]]
       elseif key=="dir_intc" then -- FIX
         fmsModules[fmsModule].targetPage = "FIX"
         fmsModules[fmsModule].targetpgNo = 1
@@ -258,7 +266,7 @@ function create_keypad(fms)
     key_dir_intc_CMDhandler	=function (phase, duration) if phase ==0 then delayKeyDown(fmsKeyFunc[fms]["funcs"]["parent"], "dir_intc") end end,
     key_legs_CMDhandler		=function (phase, duration) if phase ==0 then delayKeyDown(fmsKeyFunc[fms]["funcs"]["parent"], "legs") end end,
     key_dep_arr_CMDhandler	=function (phase, duration) if phase ==0 then delayKeyDown(fmsKeyFunc[fms]["funcs"]["parent"], "dep_arr") end end,
-    key_hold_CMDhandler		=function (phase, duration) if phase ==0 then delayKeyDown(fmsKeyFunc[fms]["funcs"]["parent"], "hold") end end,
+    key_hold_CMDhandler		=function (phase, duration) if phase ==0 then delayKeyDown(fmsKeyFunc[fms]["funcs"]["parent"], "dep_arr") end end,
     key_prog_CMDhandler		=function (phase, duration) if phase ==0 then delayKeyDown(fmsKeyFunc[fms]["funcs"]["parent"], "prog") end end,
     key_execute_CMDhandler	=function (phase, duration) if phase ==0 then delayKeyDown(fmsKeyFunc[fms]["funcs"]["parent"], "exec") end end,
     key_fix_CMDhandler		=function (phase, duration) if phase ==0 then delayKeyDown(fmsKeyFunc[fms]["funcs"]["parent"], "fix") end end,

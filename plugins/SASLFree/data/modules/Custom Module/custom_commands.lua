@@ -66,7 +66,7 @@ no_smok_anim = globalPropertyf("Strato/777/cockpit/switches/no_smok")
 speedbrake_handle = globalPropertyf("Strato/777/cockpit/switches/sb_handle")
 --Autopilot
 ap_disc = globalPropertyi("Strato/777/autopilot/disc")
-ap_engaged = globalPropertyi("Strato/777/mcp/ap_on")
+ap_engaged = globalPropertyi("Strato/777/afds/engaged")
 ap_disc_bar = globalPropertyi("Strato/777/mcp/ap_disc_bar")
 ap_disc_reg = globalPropertyi("Strato/777/mcp/ap_disc_reg")
 
