@@ -57,6 +57,16 @@ Existing liveries continue to work. The original Stratosphere Studios README is 
 - Windows x64 for the native systems plugin. Other platforms are currently unverified.
 - No payware add-ons are required.
 
+## Roadmap
+
+What we are working on next. This is planned work and may change as development continues.
+
+- **FMC and navigation** — full SID/STAR, airways and route sequencing on the ND; working RTE, LEGS, DEP/ARR, PERF INIT and TAKEOFF REF pages; fuel burn, T/C and T/D predictions.
+- **Autopilot, LNAV and VNAV** — smoother autopilot and autothrottle with FMA status and N1 thrust management; LNAV tracking, turn anticipation, Direct-To and holds; VNAV constraints, step climbs and idle descent; ILS, RNAV, LAND 3 autoland, flare and rollout.
+- **3D model and visuals** — cockpit mesh and texture cleanup, animated controls and night lighting; cabin details, wing flex and gear compression; better VR clickspots, paintkit alignment and FPS.
+- **FMOD sounds** — custom GE90 spool-up, buzzsaw and reverser audio; avionics, packs, switches, flap/gear hydraulics and GPWS callouts; interior/exterior mixing, door acoustics and ground-roll rumble.
+- **Electronic Flight Bag (EFB)** — SimBrief import, METAR/TAF weather and weight and balance loading; takeoff/landing performance, ground services and Navigraph charts; settings and engine selection inside the EFB.
+
 ## Community
 
 Questions, bug reports, ideas and previews are welcome on our Discord server:
@@ -92,3 +102,7 @@ Thank you to everyone who tests the aircraft, reports problems, paints liveries,
 - **Original project:** https://github.com/Stratosphere-Studios/777-300ER
 - **This project:** https://github.com/Next-Generation-simulations/NextGen-Simulation-777-300ER
 - **Discord community:** https://discord.gg/9SUeY7FBx
+
+---
+
+*For simulator use only. Not for real-world aviation or training.*
