@@ -102,7 +102,3 @@ Thank you to everyone who tests the aircraft, reports problems, paints liveries,
 - **Original project:** https://github.com/Stratosphere-Studios/777-300ER
 - **This project:** https://github.com/Next-Generation-simulations/NextGen-Simulation-777-300ER
 - **Discord community:** https://discord.gg/9SUeY7FBx
-
----
-
-*For simulator use only. Not for real-world aviation or training.*
